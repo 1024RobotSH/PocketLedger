@@ -132,12 +132,13 @@ export function getAutoBackupFilename(date = new Date()): string {
 export async function downloadBackupText(
   json: string,
   filename: string,
+  mimeType = 'application/json;charset=utf-8',
 ): Promise<void> {
   if (typeof document === 'undefined' || typeof URL === 'undefined') {
     throw new Error('当前环境不支持下载备份文件')
   }
 
-  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+  const blob = new Blob([json], { type: mimeType })
   const objectUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = objectUrl
@@ -151,6 +152,80 @@ export async function downloadBackupText(
     anchor.remove()
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
+}
+
+export function createCsvText(
+  snapshot: {
+    transactions: Transaction[]
+    categories: Category[]
+    incomeSources: IncomeSource[]
+  },
+): string {
+  const categoriesById = new Map(
+    snapshot.categories.map((category) => [category.id, category]),
+  )
+  const sourcesById = new Map(
+    snapshot.incomeSources.map((source) => [source.id, source]),
+  )
+  const rows: string[][] = [
+    ['日期', '时间', '收支类型', '金额', '分类', '收入渠道', '备注'],
+  ]
+
+  for (const transaction of snapshot.transactions
+    .filter((item) => item.deletedAt == null)
+    .sort((left, right) =>
+      right.transactionDate.localeCompare(left.transactionDate) ||
+      (right.transactionTime ?? '').localeCompare(left.transactionTime ?? '') ||
+      right.createdAt.localeCompare(left.createdAt),
+    )) {
+    const category = categoriesById.get(transaction.categoryId)
+    if (!category) {
+      throw new Error(`账单 ${transaction.id} 关联的分类不存在`)
+    }
+    const source =
+      transaction.incomeSourceId == null
+        ? ''
+        : sourcesById.get(transaction.incomeSourceId)?.name
+    if (transaction.incomeSourceId != null && source === undefined) {
+      throw new Error(`账单 ${transaction.id} 关联的收入渠道不存在`)
+    }
+
+    rows.push([
+      transaction.transactionDate,
+      transaction.transactionTime ?? '',
+      transaction.type === 'income' ? '收入' : '支出',
+      formatCsvAmount(transaction.amount),
+      category.name,
+      source ?? '',
+      transaction.note,
+    ])
+  }
+
+  return `\ufeff${rows.map((row) => row.map(csvEscape).join(',')).join('\r\n')}\r\n`
+}
+
+export async function downloadCsvFile(
+  repository = new BackupRepository(),
+  date = new Date(),
+): Promise<void> {
+  const snapshot = await repository.getSnapshot()
+  await downloadBackupText(
+    createCsvText(snapshot),
+    `pocket-ledger-transactions-${formatLocalDate(date)}.csv`,
+    'text/csv;charset=utf-8',
+  )
+}
+
+function formatCsvAmount(amount: number): string {
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    throw new Error('账单金额无效')
+  }
+  return `${Math.floor(amount / 100)}.${String(amount % 100).padStart(2, '0')}`
+}
+
+function csvEscape(value: string): string {
+  if (!/[",\r\n]/.test(value)) return value
+  return `"${value.replace(/"/g, '""')}"`
 }
 
 function migrateBackup(backup: Record<string, unknown>): Record<string, unknown> {

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import type { BackupFile, BackupTotals } from '../database/types'
 import { BackupRepository } from '../repositories/backupRepository'
 import {
+  downloadCsvFile,
   downloadBackupFile,
   downloadBackupText,
   parseBackup,
@@ -37,11 +38,11 @@ function BackupPage() {
     let active = true
     backupRepository
       .getSnapshot()
-      .then(({ transactions }) => {
+      .then((snapshot) => {
         if (active) {
           setBackupInfo({
-            transactionCount: transactions.length,
-            sizeBytes: new Blob([JSON.stringify(transactions)]).size,
+            transactionCount: snapshot.transactions.length,
+            sizeBytes: new Blob([JSON.stringify(snapshot)]).size,
           })
         }
       })
@@ -63,13 +64,27 @@ function BackupPage() {
     try {
       await downloadBackupFile(backupRepository)
       setNotice('数据备份已导出')
-      const { transactions } = await backupRepository.getSnapshot()
+      const snapshot = await backupRepository.getSnapshot()
       setBackupInfo({
-        transactionCount: transactions.length,
-        sizeBytes: new Blob([JSON.stringify(transactions)]).size,
+        transactionCount: snapshot.transactions.length,
+        sizeBytes: new Blob([JSON.stringify(snapshot)]).size,
       })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '导出备份失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCsvExport = async () => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await downloadCsvFile(backupRepository)
+      setNotice('正常账单 CSV 已导出')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '导出 CSV 失败')
     } finally {
       setBusy(false)
     }
@@ -117,9 +132,7 @@ function BackupPage() {
       setPendingRestore(undefined)
       setBackupInfo({
         transactionCount: result.after.transactionCount,
-        sizeBytes: new Blob([
-          JSON.stringify(pendingRestore.backup.transactions),
-        ]).size,
+        sizeBytes: new Blob([JSON.stringify(pendingRestore.backup)]).size,
       })
       setNotice('数据恢复完成')
     } catch (cause) {
@@ -156,6 +169,13 @@ function BackupPage() {
           <strong>{formatBytes(backupInfo?.sizeBytes)}</strong>
         </div>
       </div>
+
+      {backupInfo && backupInfo.transactionCount > 1000 && (
+        <div className="backup-warning" role="note">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <span>账单已超过 1000 笔，建议尽快导出备份并妥善保存。</span>
+        </div>
+      )}
 
       <div className="backup-warning" role="note">
         <ShieldCheck size={18} aria-hidden="true" />
@@ -202,6 +222,20 @@ function BackupPage() {
           <span>
             <strong>导出 JSON 备份</strong>
             <small>包含账单、分类、渠道、目标和设置</small>
+          </span>
+        </button>
+        <button
+          className="backup-action"
+          disabled={busy}
+          onClick={() => void handleCsvExport()}
+          type="button"
+        >
+          <span className="backup-action-icon">
+            <Download size={20} aria-hidden="true" />
+          </span>
+          <span>
+            <strong>导出 CSV 账单</strong>
+            <small>UTF-8 with BOM，仅包含正常账单</small>
           </span>
         </button>
         <label className={`backup-action${busy ? ' is-disabled' : ''}`}>

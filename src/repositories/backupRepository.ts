@@ -116,6 +116,11 @@ export class BackupRepository {
         return totals
       },
     )
+    await this.db.settings.put({
+      key: 'lastKnownTransactionCount',
+      value: totals.transactionCount,
+      updatedAt: new Date().toISOString(),
+    })
     invalidateInsightCache()
     return totals
   }

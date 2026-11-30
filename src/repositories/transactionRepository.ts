@@ -26,6 +26,13 @@ export class TransactionRepository {
       async () => {
         await this.validateRelations(transaction)
         await this.db.transactions.add(transaction)
+        if (!(await this.db.settings.get('firstTransactionAt'))) {
+          await this.db.settings.put({
+            key: 'firstTransactionAt',
+            value: transaction.createdAt,
+            updatedAt: transaction.createdAt,
+          })
+        }
         if (settings.length > 0) {
           await this.db.settings.bulkPut(settings)
         }

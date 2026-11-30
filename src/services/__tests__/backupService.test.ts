@@ -7,6 +7,7 @@ import { TransactionRepository } from '../../repositories/transactionRepository'
 import {
   BackupFormatError,
   createBackup,
+  createCsvText,
   parseBackup,
   restoreBackup,
 } from '../backupService'
@@ -182,6 +183,43 @@ describe('backupService', () => {
 
     expect(await db.transactions.get(existing.id)).toBeDefined()
     expect(await db.categories.count()).toBeGreaterThan(0)
+  })
+
+  it('exports active transactions as UTF-8 BOM CSV and excludes deleted rows', () => {
+    const active = createTransaction({
+      id: 'active',
+      amount: 3500,
+      note: '午餐,"外卖"\n第二行',
+    })
+    const deleted = createTransaction({
+      id: 'deleted',
+      deletedAt: new Date().toISOString(),
+    })
+    const csv = createCsvText({
+      transactions: [deleted, active],
+      categories: [
+        {
+          id: 'expense-food',
+          name: '餐饮',
+          type: 'expense',
+          sourceId: null,
+          icon: '🍜',
+          color: '#DC2626',
+          sortOrder: 0,
+          isDefault: true,
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      incomeSources: [],
+    })
+
+    expect(csv.startsWith('\ufeff')).toBe(true)
+    expect(csv).toContain('日期,时间,收支类型,金额,分类,收入渠道,备注')
+    expect(csv).toContain('2026-11-30,,支出,35.00,餐饮,,')
+    expect(csv).toContain('"午餐,""外卖""\n第二行"')
+    expect(csv).not.toContain('deleted')
   })
 })
 

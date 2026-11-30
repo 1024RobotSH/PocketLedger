@@ -7,7 +7,14 @@ import StartupMessage from './components/StartupMessage'
 import { initializeDatabase } from './database/initialize'
 
 if (import.meta.env.PROD) {
-  registerSW({ immediate: true })
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      if (window.confirm('发现新版本简账，是否立即更新？')) {
+        void updateSW(true)
+      }
+    },
+  })
 }
 
 const rootElement = document.getElementById('root')

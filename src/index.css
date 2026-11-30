@@ -126,3 +126,31 @@ a:focus-visible {
   color: var(--on-primary);
   background: var(--primary-strong);
 }
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-secondary: #3f3f46;
+    --line: #6b7280;
+  }
+
+  :root[data-theme="dark"] {
+    --ink-secondary: #d4d4d8;
+    --line: #a1a1aa;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    border-width: 2px;
+  }
+
+  .card,
+  .summary-card,
+  .backup-warning,
+  .backup-reminder-banner,
+  .reliability-anomaly-banner {
+    outline: 1px solid var(--line);
+    outline-offset: 0;
+  }
+}

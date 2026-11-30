@@ -27,6 +27,15 @@ import BillsPage from './pages/BillsPage'
 import HomePage from './pages/HomePage'
 import { InsightsPage, SideIncomePage } from './pages/InsightsPage'
 import RecycleBinPage from './pages/RecycleBinPage'
+import { database } from './database/db'
+import {
+  checkTransactionAnomaly,
+  dismissBackupReminder,
+  dismissTransactionAnomaly,
+  getBackupReminderState,
+  type TransactionAnomalyState,
+} from './services/reliabilityService'
+import { SettingsRepository } from './repositories/settingsRepository'
 import './App.css'
 
 type ThemeMode = 'system' | 'light' | 'dark'
@@ -44,6 +53,63 @@ function AppShell() {
   const [themeMode, setThemeMode] = useState<ThemeMode>('system')
   const [showEmoji, setShowEmoji] = useState(true)
   const [notice, setNotice] = useState('')
+  const [anomaly, setAnomaly] = useState<TransactionAnomalyState>()
+  const settingsRepository = useState(() => new SettingsRepository())[0]
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      settingsRepository.get('themeMode'),
+      settingsRepository.get('showEmoji'),
+    ])
+      .then(([storedTheme, storedEmoji]) => {
+        if (!active) return
+        if (
+          storedTheme === 'system' ||
+          storedTheme === 'light' ||
+          storedTheme === 'dark'
+        ) {
+          setThemeMode(storedTheme)
+        }
+        if (typeof storedEmoji === 'boolean') {
+          setShowEmoji(storedEmoji)
+        }
+      })
+      .catch(() => {
+        setNotice('外观设置读取失败，已使用默认设置')
+      })
+    return () => {
+      active = false
+    }
+  }, [settingsRepository])
+
+  const changeThemeMode = (mode: ThemeMode) => {
+    setThemeMode(mode)
+    void settingsRepository.set('themeMode', mode).catch(() => {
+      setNotice('主题设置保存失败')
+    })
+  }
+
+  const changeShowEmoji = (value: boolean) => {
+    setShowEmoji(value)
+    void settingsRepository.set('showEmoji', value).catch(() => {
+      setNotice('表情设置保存失败')
+    })
+  }
+
+  useEffect(() => {
+    let active = true
+    checkTransactionAnomaly(database)
+      .then((result) => {
+        if (active && result.visible) setAnomaly(result)
+      })
+      .catch(() => {
+        // 启动异常检测失败不影响应用正常使用；后续操作仍会保留具体错误提示。
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
@@ -80,6 +146,9 @@ function AppShell() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        跳到主要内容
+      </a>
       <DesktopNavigation showEmoji={showEmoji} />
       <div className="app-column">
         <main className="page-content" id="main-content">
@@ -114,9 +183,9 @@ function AppShell() {
               element={
                 <ProfilePage
                   themeMode={themeMode}
-                  setThemeMode={setThemeMode}
+                  setThemeMode={changeThemeMode}
                   showEmoji={showEmoji}
-                  setShowEmoji={setShowEmoji}
+                  setShowEmoji={changeShowEmoji}
                   announceComingSoon={announceComingSoon}
                 />
               }
@@ -156,6 +225,34 @@ function AppShell() {
         </main>
         <MobileNavigation showEmoji={showEmoji} />
       </div>
+      {anomaly?.visible && (
+        <section className="reliability-anomaly-banner" role="alert">
+          <p>检测到账单数量异常减少，可能是浏览器清理了本地数据。</p>
+          <small>
+            {anomaly.previousCount} 笔 → {anomaly.currentCount} 笔
+          </small>
+          <div>
+            <button
+              className="secondary-button"
+              onClick={() => {
+                void dismissTransactionAnomaly(database).finally(() =>
+                  setAnomaly(undefined),
+                )
+              }}
+              type="button"
+            >
+              忽略
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => navigate('/backup')}
+              type="button"
+            >
+              从备份恢复
+            </button>
+          </div>
+        </section>
+      )}
       {notice && (
         <div className="toast" role="status" aria-live="polite">
           {notice}
@@ -179,9 +276,62 @@ function ProfilePage({
   announceComingSoon: (feature: string) => void
 }) {
   const navigate = useNavigate()
+  const [backupReminderVisible, setBackupReminderVisible] = useState(false)
+  const [backupReminderReason, setBackupReminderReason] = useState<
+    'never-backed-up' | 'overdue'
+  >()
+
+  useEffect(() => {
+    let active = true
+    getBackupReminderState()
+      .then((state) => {
+        if (active) {
+          setBackupReminderVisible(state.visible)
+          setBackupReminderReason(state.reason)
+        }
+      })
+      .catch(() => {
+        setBackupReminderVisible(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <section aria-labelledby="profile-title">
+      {backupReminderVisible && (
+        <section className="backup-reminder-banner" role="note">
+          <div>
+            <strong>好久没备份啦，导出一份更安心</strong>
+            <small>
+              {backupReminderReason === 'never-backed-up'
+                ? '首次记账已有 7 天，建议导出一份备份'
+                : '已超过 30 天未备份，建议导出数据'}
+            </small>
+          </div>
+          <button
+            className="text-button"
+            onClick={() => navigate('/backup')}
+            type="button"
+          >
+            立即备份
+          </button>
+          <button
+            aria-label="关闭备份提醒"
+            className="backup-reminder-close"
+            onClick={() => {
+              void dismissBackupReminder().finally(() =>
+                setBackupReminderVisible(false),
+              )
+            }}
+            type="button"
+          >
+            ×
+          </button>
+        </section>
+      )}
+
       <PageHeader
         title="我的"
         subtitle="本地存储 · 隐私优先"
