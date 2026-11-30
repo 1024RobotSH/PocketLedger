@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+:root {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue",
+    "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --primary: #16a34a;
+  --primary-strong: #15803d;
+  --primary-dark: #22c55e;
+  --summary-start: #16a34a;
+  --summary-end: #22c55e;
+  --on-primary: #ffffff;
+  --on-primary-dark: #08160d;
+  --income: #16a34a;
+  --expense: #dc2626;
+  --wechat: #15803d;
+  --wechat-dark: #4ade80;
+  --zhihu: #2563eb;
+  --zhihu-dark: #60a5fa;
+  --other: #6b7280;
+  --other-dark: #9ca3af;
+  --ink: #1c1c1e;
+  --ink-secondary: #6b7280;
+  --canvas: #f5f5f7;
+  --surface: #ffffff;
+  --line: #e5e7eb;
+  --green-tint: #dcfce7;
+  --red-tint: #fee2e2;
+  --blue-tint: #dbeafe;
+  --warning-bg: #fef3c7;
+  --warning-ink: #92400e;
+
+  --font-hero: 44px;
+  --font-balance: 34px;
+  --font-title: 26px;
+  --font-title-sub: 22px;
+  --font-section: 19px;
+  --font-body: 14px;
+  --font-caption: 12px;
+  --font-micro: 11px;
+
+  --radius-sm: 12px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-card: 22px;
+  --radius-pill: 9999px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-section: 24px;
+  --space-block: 44px;
+
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+:root[data-theme="dark"] {
+  --primary: #22c55e;
+  --primary-strong: #4ade80;
+  --summary-start: #15803d;
+  --summary-end: #16a34a;
+  --income: #22c55e;
+  --expense: #f87171;
+  --wechat: #4ade80;
+  --zhihu: #60a5fa;
+  --other: #9ca3af;
+  --ink: #f5f5f7;
+  --ink-secondary: #9ca3af;
+  --canvas: #111113;
+  --surface: #1c1c1e;
+  --line: #38383a;
+  --green-tint: #14361f;
+  --red-tint: #3b1616;
+  --blue-tint: #152640;
+  --warning-bg: #3a2e10;
+  --warning-ink: #fcd34d;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--canvas);
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+body,
+button {
+  font-family: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--on-primary);
+  background: var(--primary-strong);
+}

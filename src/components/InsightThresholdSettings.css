@@ -1,0 +1,86 @@
+.insight-settings-description {
+  margin: 0 0 var(--space-md);
+  color: var(--ink-secondary);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+}
+
+.insight-threshold-form {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.insight-threshold-row {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--font-caption);
+}
+
+.insight-threshold-row > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.insight-threshold-row strong {
+  font-weight: 500;
+}
+
+.insight-threshold-row small {
+  color: var(--ink-secondary);
+  font-size: var(--font-micro);
+}
+
+.insight-threshold-input {
+  display: flex;
+  width: 108px;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink-secondary);
+}
+
+.insight-threshold-input input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.insight-threshold-form .secondary-button {
+  min-height: 44px;
+  margin-top: var(--space-xs);
+}
+
+.insight-settings-status {
+  display: grid;
+  gap: var(--space-sm);
+  color: var(--ink-secondary);
+  font-size: var(--font-caption);
+}
+
+.insight-settings-error,
+.insight-settings-status [role='alert'] {
+  margin: 0;
+  color: var(--expense);
+  font-size: var(--font-caption);
+}
+
+.insight-settings-notice {
+  margin: 0;
+  color: var(--income);
+  font-size: var(--font-caption);
+}

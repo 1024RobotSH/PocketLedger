@@ -1,0 +1,204 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PocketLedgerDatabase } from '../../database/db'
+import { initializeDatabase } from '../../database/initialize'
+import { BackupRepository } from '../../repositories/backupRepository'
+import { TransactionRepository } from '../../repositories/transactionRepository'
+import {
+  BackupFormatError,
+  createBackup,
+  parseBackup,
+  restoreBackup,
+} from '../backupService'
+import type { Transaction } from '../../database/types'
+
+describe('backupService', () => {
+  let db: PocketLedgerDatabase
+
+  beforeEach(async () => {
+    db = new PocketLedgerDatabase(`backup-${crypto.randomUUID()}`)
+    await db.open()
+    await initializeDatabase(db)
+  })
+
+  afterEach(async () => {
+    db.close()
+    await db.delete()
+  })
+
+  it('exports soft-deleted transactions and records the last successful backup', async () => {
+    const transaction = createTransaction()
+    const transactions = new TransactionRepository(db)
+    await transactions.add(transaction)
+    await transactions.softDelete(transaction.id)
+
+    const { backup, json } = await createBackup(new BackupRepository(db), {
+      recordBackupAt: true,
+    })
+
+    expect(JSON.parse(json)).toMatchObject({ app: 'Pocket Ledger', schemaVersion: 1 })
+    expect(backup.transactions).toHaveLength(1)
+    expect(backup.transactions[0].deletedAt).toBeTruthy()
+    expect((await db.settings.get('lastBackupAt'))?.value).toBe(backup.exportedAt)
+  })
+
+  it('requires a successful automatic backup before replacing all data', async () => {
+    const incoming = createTransaction({
+      id: 'incoming',
+      amount: 9900,
+      categoryId: 'income-salary',
+      type: 'income',
+    })
+    const sourceDb = new PocketLedgerDatabase(`restore-source-${crypto.randomUUID()}`)
+    await sourceDb.open()
+    await initializeDatabase(sourceDb)
+    await new TransactionRepository(sourceDb).add(incoming)
+    const { json: backupJson } = await createBackup(
+      new BackupRepository(sourceDb),
+      { recordBackupAt: false },
+    )
+
+    const old = createTransaction({ id: 'old', amount: 100 })
+    await new TransactionRepository(db).add(old)
+    const exportBeforeRestore = vi.fn(
+      async (_json: string, _filename: string) => undefined,
+    )
+    const result = await restoreBackup(
+      backupJson,
+      exportBeforeRestore,
+      new BackupRepository(db),
+    )
+
+    expect(exportBeforeRestore).toHaveBeenCalledOnce()
+    expect(JSON.parse(exportBeforeRestore.mock.calls[0][0])).toMatchObject({
+      transactions: [expect.objectContaining({ id: 'old' })],
+    })
+    expect(exportBeforeRestore.mock.calls[0][1]).toMatch(
+      /^pocket-ledger-auto-backup-\d{8}-\d{6}\.json$/,
+    )
+    expect(result.before).toEqual({ transactionCount: 1, amountTotal: 100 })
+    expect(result.after).toEqual({ transactionCount: 1, amountTotal: 9900 })
+    expect(await db.transactions.get('old')).toBeUndefined()
+    expect(await db.transactions.get('incoming')).toMatchObject({
+      amount: 9900,
+      type: 'income',
+    })
+
+    sourceDb.close()
+    await sourceDb.delete()
+  })
+
+  it('does not replace data when mandatory automatic backup export fails', async () => {
+    const transaction = createTransaction()
+    await new TransactionRepository(db).add(transaction)
+    const { json } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+
+    await expect(
+      restoreBackup(
+        json,
+        async () => {
+          throw new Error('disk full')
+        },
+        new BackupRepository(db),
+      ),
+    ).rejects.toThrow('disk full')
+    expect(await db.transactions.get(transaction.id)).toBeDefined()
+  })
+
+  it('rejects invalid relations and future schema versions', () => {
+    const base = {
+      app: 'Pocket Ledger',
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      transactions: [],
+      categories: [],
+      incomeSources: [],
+      incomeTargets: [],
+      settings: [],
+    }
+
+    expect(() => parseBackup(base)).toThrow('来自更新版本')
+    expect(() =>
+      parseBackup({
+        ...base,
+        schemaVersion: 1,
+        transactions: [createTransaction({ categoryId: 'missing-category' })],
+      }),
+    ).toThrow('分类不存在')
+    expect(() => parseBackup('{')).toThrow(BackupFormatError)
+  })
+
+  it('migrates supported version-zero backups', async () => {
+    const { backup } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+    const legacy = {
+      ...backup,
+      schemaVersion: 0,
+      categories: backup.categories.map((category) => {
+        const legacyCategory: Record<string, unknown> = { ...category }
+        delete legacyCategory.isActive
+        delete legacyCategory.isDefault
+        return legacyCategory
+      }),
+      transactions: [],
+      incomeTargets: undefined,
+      settings: undefined,
+    }
+
+    const migrated = parseBackup(legacy)
+    expect(migrated.schemaVersion).toBe(1)
+    expect(migrated.incomeTargets).toEqual([])
+    expect(migrated.settings).toEqual([])
+    expect(migrated.categories[0]).toMatchObject({
+      isActive: true,
+      isDefault: false,
+    })
+  })
+
+  it('rolls back all table replacements if a database write fails', async () => {
+    const existing = createTransaction()
+    await new TransactionRepository(db).add(existing)
+    const { json } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+    const addSpy = vi
+      .spyOn(db.transactions, 'bulkAdd')
+      .mockRejectedValue(new Error('quota exceeded'))
+
+    await expect(
+      restoreBackup(
+        json,
+        async () => undefined,
+        new BackupRepository(db),
+      ),
+    ).rejects.toThrow('quota exceeded')
+    addSpy.mockRestore()
+
+    expect(await db.transactions.get(existing.id)).toBeDefined()
+    expect(await db.categories.count()).toBeGreaterThan(0)
+  })
+})
+
+function createTransaction(
+  overrides: Partial<Transaction> = {},
+): Transaction {
+  const timestamp = new Date().toISOString()
+  return {
+    id: crypto.randomUUID(),
+    type: 'expense',
+    amount: 2500,
+    categoryId: 'expense-food',
+    incomeSourceId: null,
+    note: '午餐',
+    transactionDate: '2026-11-30',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    ...overrides,
+  }
+}

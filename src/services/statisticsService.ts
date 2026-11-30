@@ -1,0 +1,885 @@
+import type {
+  Category,
+  IncomeSource,
+  IncomeTarget,
+  IncomeTargetType,
+  Transaction,
+} from '../database/types'
+import { CategoryRepository } from '../repositories/categoryRepository'
+import { IncomeSourceRepository } from '../repositories/incomeSourceRepository'
+import { IncomeTargetRepository } from '../repositories/incomeTargetRepository'
+import { TransactionRepository } from '../repositories/transactionRepository'
+import { getCurrentLocalDate } from './transactionService'
+
+export type StatisticsRange =
+  | 'current-month'
+  | 'previous-month'
+  | '3-months'
+  | '6-months'
+  | '12-months'
+  | 'custom'
+
+export interface StatisticsPeriod {
+  startDate: string
+  endDate: string
+  comparisonStartDate: string
+  comparisonEndDate: string
+  days: number
+  comparisonDays: number
+}
+
+export interface StatisticsRepositories {
+  transactions: TransactionRepository
+  categories: CategoryRepository
+  incomeSources: IncomeSourceRepository
+  incomeTargets: IncomeTargetRepository
+}
+
+export interface StatisticsGroup {
+  id: string
+  name: string
+  icon: string
+  amount: number
+  count: number
+  share: number | undefined
+  changeRate?: number
+  hasComparison?: boolean
+}
+
+export interface MonthTrendPoint {
+  month: string
+  startDate: string
+  endDate: string
+  income: number
+  expense: number
+}
+
+export interface DayTrendPoint {
+  date: string
+  amount: number
+}
+
+export interface WeekTrendPoint {
+  weekYear: number
+  weekNumber: number
+  label: string
+  startDate: string
+  endDate: string
+  amount: number
+}
+
+export interface OverviewStatistics {
+  period: StatisticsPeriod
+  income: number
+  expense: number
+  balance: number
+  expenseIncomeRatio: number | undefined
+  incomeChangeRate: number | undefined
+  expenseChangeRate: number | undefined
+  averageDailyExpense: number
+  averageMonthlyIncome: number | undefined
+  monthsWithIncome: number
+  incomeCategories: StatisticsGroup[]
+  incomeSources: StatisticsGroup[]
+  expenseCategories: StatisticsGroup[]
+  monthlyTrend: MonthTrendPoint[]
+  dailyExpenseTrend: DayTrendPoint[]
+  weeklyExpenseTrend: WeekTrendPoint[]
+  highestExpense: Transaction | undefined
+  expenseCount: number
+  yearToDateIncome: number
+  highestIncomeMonth: { month: string; amount: number } | undefined
+}
+
+export interface SideIncomeSourceStatistics {
+  source: IncomeSource
+  currentMonth: number
+  yearToDate: number
+  allTime: number
+  monthlyAverage: number | undefined
+  highestMonth: { month: string; amount: number } | undefined
+  monthChangeRate: number | undefined
+  periodAmount: number
+  categories: StatisticsGroup[]
+  historicalCategories: StatisticsGroup[]
+}
+
+export interface SideIncomeStatistics {
+  period: StatisticsPeriod
+  currentMonth: number
+  previousMonth: number
+  yearToDate: number
+  allTime: number
+  shareOfTotalIncome: number | undefined
+  monthChangeRate: number | undefined
+  monthlyTrend: Array<{
+    month: string
+    startDate: string
+    endDate: string
+    amount: number
+    sources: Record<string, number>
+  }>
+  categories: StatisticsGroup[]
+  sources: SideIncomeSourceStatistics[]
+}
+
+export interface IncomeTargetProgress {
+  month: string
+  type: IncomeTargetType
+  target: IncomeTarget | undefined
+  targetAmount: number | undefined
+  actualAmount: number
+  completionRate: number | undefined
+  isInherited: boolean
+}
+
+export interface IncomeTargetHistoryItem extends IncomeTargetProgress {
+  explicitlySet: boolean
+}
+
+export const DEFAULT_STATISTICS_REPOSITORIES: StatisticsRepositories = {
+  transactions: new TransactionRepository(),
+  categories: new CategoryRepository(),
+  incomeSources: new IncomeSourceRepository(),
+  incomeTargets: new IncomeTargetRepository(),
+}
+
+export function resolveStatisticsPeriod(
+  range: StatisticsRange,
+  customRange?: { startDate: string; endDate: string },
+  now = new Date(),
+): StatisticsPeriod {
+  const today = getCurrentLocalDate(now)
+  const currentMonth = today.slice(0, 7)
+  let startDate: string
+  let endDate: string
+  let comparisonStartDate: string
+  let comparisonEndDate: string
+
+  if (range === 'custom') {
+    if (
+      !customRange ||
+      !isValidDate(customRange.startDate) ||
+      !isValidDate(customRange.endDate) ||
+      customRange.startDate > customRange.endDate
+    ) {
+      throw new RangeError('自定义统计范围必须是有效且先后顺序正确的日期')
+    }
+    startDate = customRange.startDate
+    endDate = customRange.endDate
+    const days = daysBetween(startDate, endDate) + 1
+    comparisonEndDate = addDays(startDate, -1)
+    comparisonStartDate = addDays(startDate, -days)
+    return {
+      startDate,
+      endDate,
+      comparisonStartDate,
+      comparisonEndDate,
+      days,
+      comparisonDays: days,
+    }
+  }
+
+  let firstMonth: string
+  let monthCount: number
+  if (range === 'current-month') {
+    firstMonth = currentMonth
+    monthCount = 1
+  } else if (range === 'previous-month') {
+    firstMonth = addMonths(currentMonth, -1)
+    monthCount = 1
+  } else {
+    monthCount = range === '3-months' ? 3 : range === '6-months' ? 6 : 12
+    firstMonth = addMonths(currentMonth, -(monthCount - 1))
+  }
+
+  startDate = `${firstMonth}-01`
+  endDate = lastDayOfMonth(addMonths(firstMonth, monthCount - 1))
+  comparisonEndDate = addDays(startDate, -1)
+  comparisonStartDate = addMonths(startDate.slice(0, 7), -monthCount) + '-01'
+
+  return {
+    startDate,
+    endDate,
+    comparisonStartDate,
+    comparisonEndDate,
+    days: daysBetween(startDate, endDate) + 1,
+    comparisonDays: daysBetween(comparisonStartDate, comparisonEndDate) + 1,
+  }
+}
+
+export async function getOverviewStatistics(
+  range: StatisticsRange = '6-months',
+  customRange?: { startDate: string; endDate: string },
+  repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
+  now = new Date(),
+): Promise<OverviewStatistics> {
+  const period = resolveStatisticsPeriod(range, customRange, now)
+  const data = await loadData(repositories)
+  const currentTransactions = withinPeriod(data.transactions, period.startDate, period.endDate)
+  const previousTransactions = withinPeriod(
+    data.transactions,
+    period.comparisonStartDate,
+    period.comparisonEndDate,
+  )
+  const previousIncomeTransactions = previousTransactions.filter(
+    (transaction) => transaction.type === 'income',
+  )
+  const previousExpenseTransactions = previousTransactions.filter(
+    (transaction) => transaction.type === 'expense',
+  )
+  const incomeTransactions = currentTransactions.filter(
+    (transaction) => transaction.type === 'income',
+  )
+  const expenseTransactions = currentTransactions.filter(
+    (transaction) => transaction.type === 'expense',
+  )
+  const income = sum(incomeTransactions)
+  const expense = sum(expenseTransactions)
+  const previousIncome = sum(
+    previousTransactions.filter((transaction) => transaction.type === 'income'),
+  )
+  const previousExpense = sum(
+    previousTransactions.filter((transaction) => transaction.type === 'expense'),
+  )
+  const incomeMonths = aggregateByMonth(incomeTransactions)
+  const monthRanges = getMonthRanges(period.startDate, period.endDate)
+  const monthlyTrend = monthRanges.map(({ month, startDate, endDate }) => {
+    const transactions = withinPeriod(data.transactions, startDate, endDate)
+    return {
+      month,
+      startDate,
+      endDate,
+      income: sum(transactions.filter((transaction) => transaction.type === 'income')),
+      expense: sum(transactions.filter((transaction) => transaction.type === 'expense')),
+    }
+  })
+  const currentMonth = getCurrentLocalDate(now).slice(0, 7)
+  const currentMonthRange = {
+    startDate: `${currentMonth}-01`,
+    endDate: lastDayOfMonth(currentMonth),
+  }
+  const thisMonthExpenses = withinPeriod(
+    data.transactions.filter((transaction) => transaction.type === 'expense'),
+    currentMonthRange.startDate,
+    currentMonthRange.endDate,
+  )
+  const year = getCurrentLocalDate(now).slice(0, 4)
+  const yearToDateIncome = sum(
+    data.transactions.filter(
+      (transaction) =>
+        transaction.type === 'income' &&
+        transaction.transactionDate >= `${year}-01-01` &&
+        transaction.transactionDate <= getCurrentLocalDate(now),
+    ),
+  )
+
+  return {
+    period,
+    income,
+    expense,
+    balance: addSafe(income, -expense),
+    expenseIncomeRatio: ratio(expense, income),
+    incomeChangeRate: changeRate(income, previousIncome),
+    expenseChangeRate: changeRate(expense, previousExpense),
+    averageDailyExpense: expense / period.days,
+    averageMonthlyIncome:
+      incomeMonths.size === 0 ? undefined : income / incomeMonths.size,
+    monthsWithIncome: incomeMonths.size,
+    incomeCategories: aggregateGroups(
+      incomeTransactions,
+      data.categoriesById,
+      data.sourcesById,
+      income,
+      'category',
+      previousIncomeTransactions,
+    ),
+    incomeSources: aggregateGroups(
+      incomeTransactions,
+      data.categoriesById,
+      data.sourcesById,
+      income,
+      'source',
+      previousIncomeTransactions,
+    ),
+    expenseCategories: aggregateGroups(
+      expenseTransactions,
+      data.categoriesById,
+      data.sourcesById,
+      expense,
+      'category',
+      previousExpenseTransactions,
+    ),
+    monthlyTrend,
+    dailyExpenseTrend: buildDailyTrend(thisMonthExpenses, currentMonth),
+    weeklyExpenseTrend: buildWeeklyTrend(
+      data.transactions,
+      period.startDate,
+      period.endDate,
+    ),
+    highestExpense: expenseTransactions.reduce<Transaction | undefined>(
+      (highest, transaction) =>
+        !highest || transaction.amount > highest.amount ? transaction : highest,
+      undefined,
+    ),
+    expenseCount: expenseTransactions.length,
+    yearToDateIncome,
+    highestIncomeMonth: highestMonth(incomeMonths),
+  }
+}
+
+export async function getSideIncomeStatistics(
+  range: StatisticsRange = '6-months',
+  customRange?: { startDate: string; endDate: string },
+  repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
+  now = new Date(),
+): Promise<SideIncomeStatistics> {
+  const period = resolveStatisticsPeriod(range, customRange, now)
+  const data = await loadData(repositories)
+  const today = getCurrentLocalDate(now)
+  const currentMonth = today.slice(0, 7)
+  const previousMonth = addMonths(currentMonth, -1)
+  const currentMonthIncome = withinPeriod(
+    data.transactions.filter(isSideIncome),
+    `${currentMonth}-01`,
+    lastDayOfMonth(currentMonth),
+  )
+  const previousMonthIncome = withinPeriod(
+    data.transactions.filter(isSideIncome),
+    `${previousMonth}-01`,
+    lastDayOfMonth(previousMonth),
+  )
+  const previousPeriodSideIncome = withinPeriod(
+    data.transactions.filter(isSideIncome),
+    period.comparisonStartDate,
+    period.comparisonEndDate,
+  )
+  const yearToDate = sum(
+    data.transactions.filter(
+      (transaction) =>
+        isSideIncome(transaction) &&
+        transaction.transactionDate >= `${today.slice(0, 4)}-01-01` &&
+        transaction.transactionDate <= today,
+    ),
+  )
+  const allSideIncome = data.transactions.filter(isSideIncome)
+  const allTime = sum(allSideIncome)
+  const periodIncome = withinPeriod(data.transactions, period.startDate, period.endDate)
+  const periodSideIncome = periodIncome.filter(isSideIncome)
+  const monthRanges = getMonthRanges(period.startDate, period.endDate)
+  const monthlyTrend = monthRanges.map(({ month, startDate, endDate }) => {
+    const monthTransactions = withinPeriod(
+      periodSideIncome,
+      startDate,
+      endDate,
+    )
+    const sources: Record<string, number> = {}
+    for (const transaction of monthTransactions) {
+      const sourceId = transaction.incomeSourceId
+      if (!sourceId) continue
+      sources[sourceId] = addSafe(sources[sourceId] ?? 0, transaction.amount)
+    }
+    return {
+      month,
+      startDate,
+      endDate,
+      amount: sum(monthTransactions),
+      sources,
+    }
+  })
+  const sourcesWithIncome = new Set(
+    allSideIncome.map((transaction) => transaction.incomeSourceId as string),
+  )
+  const sources = data.incomeSources
+    .filter((source) => source.isActive || sourcesWithIncome.has(source.id))
+    .map((source) => {
+      const sourceAll = allSideIncome.filter(
+        (transaction) => transaction.incomeSourceId === source.id,
+      )
+      const sourceCurrentMonth = currentMonthIncome.filter(
+        (transaction) => transaction.incomeSourceId === source.id,
+      )
+      const sourcePreviousMonth = previousMonthIncome.filter(
+        (transaction) => transaction.incomeSourceId === source.id,
+      )
+      const sourceYear = yearToDateTransactions(data.transactions, source.id, today)
+      const sourceMonths = aggregateByMonth(sourceAll)
+      const selectedSourceTransactions = periodSideIncome.filter(
+        (transaction) => transaction.incomeSourceId === source.id,
+      )
+      const previousSourceTransactions = previousPeriodSideIncome.filter(
+        (transaction) => transaction.incomeSourceId === source.id,
+      )
+      return {
+        source,
+        currentMonth: sum(sourceCurrentMonth),
+        yearToDate: sum(sourceYear),
+        allTime: sum(sourceAll),
+        monthlyAverage:
+          sourceMonths.size === 0
+            ? undefined
+            : sum(sourceAll) / sourceMonths.size,
+        highestMonth: highestMonth(sourceMonths),
+        monthChangeRate: changeRate(sum(sourceCurrentMonth), sum(sourcePreviousMonth)),
+        periodAmount: sum(selectedSourceTransactions),
+        categories: aggregateGroups(
+          selectedSourceTransactions,
+          data.categoriesById,
+          data.sourcesById,
+          sum(selectedSourceTransactions),
+          'category',
+          previousSourceTransactions,
+        ),
+        historicalCategories: aggregateGroups(
+          sourceAll,
+          data.categoriesById,
+          data.sourcesById,
+          sum(sourceAll),
+          'category',
+        ),
+      }
+    })
+    .sort((left, right) => right.allTime - left.allTime)
+  return {
+    period,
+    currentMonth: sum(currentMonthIncome),
+    previousMonth: sum(previousMonthIncome),
+    yearToDate,
+    allTime,
+    shareOfTotalIncome: ratio(sum(currentMonthIncome), sum(
+      data.transactions.filter(
+        (transaction) =>
+          transaction.type === 'income' &&
+          transaction.transactionDate >= `${currentMonth}-01` &&
+          transaction.transactionDate <= lastDayOfMonth(currentMonth),
+      ),
+    )),
+    monthChangeRate: changeRate(sum(currentMonthIncome), sum(previousMonthIncome)),
+    monthlyTrend,
+    categories: aggregateGroups(
+      periodSideIncome,
+      data.categoriesById,
+      data.sourcesById,
+      sum(periodSideIncome),
+      'category',
+      previousPeriodSideIncome,
+    ),
+    sources,
+  }
+}
+
+export async function getIncomeTargetProgress(
+  month: string,
+  type: IncomeTargetType,
+  repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
+): Promise<IncomeTargetProgress> {
+  validateMonth(month)
+  const [transactions, target] = await Promise.all([
+    repositories.transactions.listActive(),
+    repositories.incomeTargets.getForMonth(month, type),
+  ])
+  return makeTargetProgress(month, type, transactions, target)
+}
+
+export async function getIncomeTargetHistory(
+  type: IncomeTargetType,
+  repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
+  now = new Date(),
+  monthsBack = 12,
+): Promise<IncomeTargetHistoryItem[]> {
+  if (!Number.isInteger(monthsBack) || monthsBack < 1 || monthsBack > 120) {
+    throw new RangeError('目标历史月份数必须为 1 到 120 之间的整数')
+  }
+  const currentMonth = getCurrentLocalDate(now).slice(0, 7)
+  const candidates = Array.from({ length: monthsBack }, (_, index) =>
+    addMonths(currentMonth, -index),
+  )
+  const [transactions, targets] = await Promise.all([
+    repositories.transactions.listActive(),
+    repositories.incomeTargets.list(type),
+  ])
+  const explicitMonths = new Set(targets.map((target) => target.month))
+  const entries = candidates.map((month) => {
+    const target = targets
+      .filter((entry) => entry.month <= month)
+      .sort((left, right) => right.month.localeCompare(left.month))[0]
+    return {
+      ...makeTargetProgress(month, type, transactions, target),
+      explicitlySet: explicitMonths.has(month),
+    }
+  })
+  return entries.filter(
+    (entry, index) =>
+      index === 0 ||
+      entry.explicitlySet ||
+      hasIncomeInMonth(transactions, entry.month, type),
+  )
+}
+
+export async function setIncomeTarget(
+  month: string,
+  type: IncomeTargetType,
+  amount: number,
+  repository: IncomeTargetRepository = DEFAULT_STATISTICS_REPOSITORIES.incomeTargets,
+): Promise<void> {
+  validateMonth(month)
+  if (type !== 'side' && type !== 'total') {
+    throw new RangeError('目标类型无效')
+  }
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    throw new RangeError('目标金额必须为非负整数分')
+  }
+  if (amount === 0) {
+    await repository.remove(month, type)
+    return
+  }
+  const existing = (await repository.list(type)).find(
+    (target) => target.month === month,
+  )
+  const timestamp = new Date().toISOString()
+  await repository.save({
+    month,
+    type,
+    amount,
+    createdAt: existing?.createdAt ?? timestamp,
+    updatedAt: timestamp,
+  })
+}
+
+function isSideIncome(transaction: Transaction): boolean {
+  return transaction.type === 'income' && transaction.incomeSourceId != null
+}
+
+async function loadData(repositories: StatisticsRepositories): Promise<{
+  transactions: Transaction[]
+  categoriesById: Map<string, Category>
+  sourcesById: Map<string, IncomeSource>
+  incomeSources: IncomeSource[]
+}> {
+  const [transactions, incomeCategories, expenseCategories, incomeSources] =
+    await Promise.all([
+      repositories.transactions.listActive(),
+      repositories.categories.listByType('income', false),
+      repositories.categories.listByType('expense', false),
+      repositories.incomeSources.list(false),
+    ])
+  return {
+    transactions,
+    categoriesById: new Map(
+      [...incomeCategories, ...expenseCategories].map((category) => [
+        category.id,
+        category,
+      ]),
+    ),
+    sourcesById: new Map(incomeSources.map((source) => [source.id, source])),
+    incomeSources,
+  }
+}
+
+function aggregateGroups(
+  transactions: Transaction[],
+  categories: Map<string, Category>,
+  sources: Map<string, IncomeSource>,
+  total: number,
+  by: 'category' | 'source',
+  previousTransactions?: Transaction[],
+): StatisticsGroup[] {
+  const groups = new Map<string, { name: string; icon: string; amount: number; count: number }>()
+  const previousAmounts = new Map<string, number>()
+  for (const transaction of previousTransactions ?? []) {
+    const key =
+      by === 'category'
+        ? transaction.categoryId
+        : transaction.incomeSourceId ?? 'no-source'
+    previousAmounts.set(
+      key,
+      addSafe(previousAmounts.get(key) ?? 0, transaction.amount),
+    )
+  }
+  for (const transaction of transactions) {
+    const key =
+      by === 'category'
+        ? transaction.categoryId
+        : transaction.incomeSourceId ?? 'no-source'
+    let name: string
+    let icon: string
+    if (by === 'category') {
+      const category = categories.get(key)
+      if (!category) throw new Error(`账单 ${transaction.id} 关联的分类不存在`)
+      name = category.name
+      icon = category.icon
+    } else if (key === 'no-source') {
+      name = '未指定渠道'
+      icon = '—'
+    } else {
+      const source = sources.get(key)
+      if (!source) throw new Error(`账单 ${transaction.id} 关联的收入渠道不存在`)
+      name = source.name
+      icon = source.icon
+    }
+    const current = groups.get(key) ?? { name, icon, amount: 0, count: 0 }
+    current.amount = addSafe(current.amount, transaction.amount)
+    current.count += 1
+    groups.set(key, current)
+  }
+  return [...groups.entries()]
+    .map(([id, group]) => ({
+      id,
+      ...group,
+      share: total === 0 ? undefined : (group.amount / total) * 100,
+      ...(previousTransactions === undefined
+        ? {}
+        : {
+            hasComparison: true,
+            changeRate: changeRate(group.amount, previousAmounts.get(id) ?? 0),
+          }),
+    }))
+    .sort((left, right) => right.amount - left.amount)
+}
+
+function buildDailyTrend(
+  transactions: Transaction[],
+  month: string,
+): DayTrendPoint[] {
+  const amounts = new Map<string, number>()
+  for (const transaction of transactions) {
+    amounts.set(
+      transaction.transactionDate,
+      addSafe(amounts.get(transaction.transactionDate) ?? 0, transaction.amount),
+    )
+  }
+  return Array.from(
+    { length: daysInMonth(month) },
+    (_, index): DayTrendPoint => {
+      const date = `${month}-${String(index + 1).padStart(2, '0')}`
+      return { date, amount: amounts.get(date) ?? 0 }
+    },
+  )
+}
+
+function buildWeeklyTrend(
+  transactions: Transaction[],
+  startDate: string,
+  endDate: string,
+): WeekTrendPoint[] {
+  const points: WeekTrendPoint[] = []
+  let monday = startOfIsoWeek(startDate)
+  while (monday <= endDate) {
+    const sunday = addDays(monday, 6)
+    const clippedStart = monday < startDate ? startDate : monday
+    const clippedEnd = sunday > endDate ? endDate : sunday
+    const thursday = addDays(monday, 3)
+    points.push({
+      ...getIsoWeek(thursday),
+      label: `${monday.slice(5)} 当周`,
+      startDate: clippedStart,
+      endDate: clippedEnd,
+      amount: sum(
+        withinPeriod(
+          transactions.filter((transaction) => transaction.type === 'expense'),
+          clippedStart,
+          clippedEnd,
+        ),
+      ),
+    })
+    monday = addDays(monday, 7)
+  }
+  return points
+}
+
+function getIsoWeek(date: string): { weekYear: number; weekNumber: number } {
+  const weekYear = Number(date.slice(0, 4))
+  const firstMonday = startOfIsoWeek(`${weekYear}-01-04`)
+  const firstThursday = addDays(firstMonday, 3)
+  const weekNumber = Math.floor(daysBetween(firstThursday, date) / 7) + 1
+  return { weekYear, weekNumber }
+}
+
+function startOfIsoWeek(date: string): string {
+  const day = weekday(date)
+  return addDays(date, -(day === 0 ? 6 : day - 1))
+}
+
+function weekday(date: string): number {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+}
+
+function getMonthRanges(
+  startDate: string,
+  endDate: string,
+): Array<{ month: string; startDate: string; endDate: string }> {
+  const months: Array<{ month: string; startDate: string; endDate: string }> = []
+  let month = startDate.slice(0, 7)
+  const endMonth = endDate.slice(0, 7)
+  while (month <= endMonth) {
+    const first = `${month}-01`
+    const last = lastDayOfMonth(month)
+    months.push({
+      month,
+      startDate: first < startDate ? startDate : first,
+      endDate: last > endDate ? endDate : last,
+    })
+    month = addMonths(month, 1)
+  }
+  return months
+}
+
+function aggregateByMonth(
+  transactions: Transaction[],
+): Map<string, number> {
+  const amounts = new Map<string, number>()
+  for (const transaction of transactions) {
+    const month = transaction.transactionDate.slice(0, 7)
+    amounts.set(month, addSafe(amounts.get(month) ?? 0, transaction.amount))
+  }
+  return amounts
+}
+
+function highestMonth(
+  amounts: Map<string, number>,
+): { month: string; amount: number } | undefined {
+  return [...amounts.entries()]
+    .sort(
+      ([leftMonth, leftAmount], [rightMonth, rightAmount]) =>
+        rightAmount - leftAmount || rightMonth.localeCompare(leftMonth),
+    )
+    .map(([month, amount]) => ({ month, amount }))[0]
+}
+
+function yearToDateTransactions(
+  transactions: Transaction[],
+  sourceId: string,
+  today: string,
+): Transaction[] {
+  return transactions.filter(
+    (transaction) =>
+      transaction.incomeSourceId === sourceId &&
+      transaction.type === 'income' &&
+      transaction.transactionDate >= `${today.slice(0, 4)}-01-01` &&
+      transaction.transactionDate <= today,
+  )
+}
+
+function hasIncomeInMonth(
+  transactions: Transaction[],
+  month: string,
+  type: IncomeTargetType,
+): boolean {
+  return transactions.some(
+    (transaction) =>
+      transaction.type === 'income' &&
+      transaction.transactionDate.startsWith(`${month}-`) &&
+      (type === 'total' || transaction.incomeSourceId != null),
+  )
+}
+
+function makeTargetProgress(
+  month: string,
+  type: IncomeTargetType,
+  transactions: Transaction[],
+  target: IncomeTarget | undefined,
+): IncomeTargetProgress {
+  const actualAmount = sum(
+    transactions.filter(
+      (transaction) =>
+        transaction.transactionDate.startsWith(`${month}-`) &&
+        transaction.type === 'income' &&
+        (type === 'total' || transaction.incomeSourceId != null),
+    ),
+  )
+  return {
+    month,
+    type,
+    target,
+    targetAmount: target?.amount,
+    actualAmount,
+    completionRate:
+      target && target.amount > 0 ? (actualAmount / target.amount) * 100 : undefined,
+    isInherited: target !== undefined && target.month !== month,
+  }
+}
+
+function withinPeriod(
+  transactions: Transaction[],
+  startDate: string,
+  endDate: string,
+): Transaction[] {
+  return transactions.filter(
+    (transaction) =>
+      transaction.transactionDate >= startDate &&
+      transaction.transactionDate <= endDate,
+  )
+}
+
+function sum(transactions: Transaction[]): number {
+  return transactions.reduce(
+    (total, transaction) => addSafe(total, transaction.amount),
+    0,
+  )
+}
+
+function addSafe(total: number, amount: number): number {
+  const result = total + amount
+  if (!Number.isSafeInteger(result)) {
+    throw new Error('统计金额超出安全整数范围')
+  }
+  return result
+}
+
+function ratio(numerator: number, denominator: number): number | undefined {
+  return denominator === 0 ? undefined : (numerator / denominator) * 100
+}
+
+function changeRate(current: number, previous: number): number | undefined {
+  return previous === 0 ? undefined : ((current - previous) / previous) * 100
+}
+
+function validateMonth(month: string): void {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    throw new RangeError('统计月份必须为 YYYY-MM 格式')
+  }
+}
+
+function isValidDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(value.slice(0, 7))
+    && year >= 1000 && year <= 9999
+}
+
+function daysInMonth(month: string): number {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+}
+
+function lastDayOfMonth(month: string): string {
+  return `${month}-${String(daysInMonth(month)).padStart(2, '0')}`
+}
+
+function addMonths(month: string, amount: number): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const date = new Date(Date.UTC(year, monthNumber - 1 + amount, 1))
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+function addDays(date: string, amount: number): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const result = new Date(Date.UTC(year, month - 1, day + amount))
+  return [
+    String(result.getUTCFullYear()).padStart(4, '0'),
+    String(result.getUTCMonth() + 1).padStart(2, '0'),
+    String(result.getUTCDate()).padStart(2, '0'),
+  ].join('-')
+}
+
+function daysBetween(startDate: string, endDate: string): number {
+  const toUtc = (date: string) => {
+    const [year, month, day] = date.split('-').map(Number)
+    return Date.UTC(year, month - 1, day)
+  }
+  return Math.round((toUtc(endDate) - toUtc(startDate)) / 86_400_000)
+}
