@@ -17,7 +17,7 @@ export interface InsightThresholds {
 }
 
 export interface InsightTarget {
-  path: '/bills' | '/insights' | '/insights/side-income'
+  path: '/bills' | '/expenses' | '/income' | '/insights' | '/insights/side-income'
   query: Record<string, string>
 }
 
@@ -201,8 +201,8 @@ export async function getConsumptionInsights(
         ruleId: 'R1',
         text: `本月支出较上月${change > 0 ? '增加' : '减少'}${formatPercent(Math.abs(change))}%，建议关注消费变化。`,
         target: {
-          path: '/insights',
-          query: { range: 'current-month', focus: 'expense' },
+          path: '/expenses',
+          query: { range: 'current-month' },
         },
       })
     }
@@ -259,8 +259,8 @@ export async function getConsumptionInsights(
         ruleId: 'R4',
         text: `本月总收入较上月${change > 0 ? '增加' : '减少'}${formatPercent(Math.abs(change))}%。`,
         target: {
-          path: '/insights',
-          query: { range: 'current-month', focus: 'income' },
+          path: '/income',
+          query: { range: 'current-month' },
         },
       })
 
@@ -340,7 +340,7 @@ export async function getConsumptionInsights(
         text: `${sourceName}占副业收入的${formatPercent(share)}%，是当前副业收入的主要来源。`,
         entityIcon: source?.icon,
         target: {
-          path: '/insights/side-income',
+          path: '/income',
           query: { range: 'current-month', sourceId },
         },
       })
@@ -375,7 +375,7 @@ export async function getConsumptionInsights(
         target: {
           path: '/insights',
           query: {
-            range: '3-months',
+            range: 'year',
             focus: 'category-trend',
             categoryId,
           },

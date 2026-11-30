@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
+  ArrowDownRight,
+  ArrowUpRight,
   ChartNoAxesCombined,
   ChevronRight,
   CircleUserRound,
@@ -25,7 +27,7 @@ import {
 import BackupPage from './pages/BackupPage'
 import BillsPage from './pages/BillsPage'
 import HomePage from './pages/HomePage'
-import { InsightsPage, SideIncomePage } from './pages/InsightsPage'
+import { ExpensePage, InsightsPage, SideIncomePage } from './pages/InsightsPage'
 import RecycleBinPage from './pages/RecycleBinPage'
 import { database } from './database/db'
 import {
@@ -143,12 +145,8 @@ function AppShell() {
   const announceComingSoon = (feature: string) => {
     setNotice(`${feature}将在后续阶段接入`)
   }
-  const isInsightsRoute =
-    location.pathname === '/insights' ||
-    location.pathname === '/insights/side-income'
-
   return (
-    <div className={`app-shell${isInsightsRoute ? ' insights-context' : ''}`}>
+    <div className="app-shell">
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
@@ -175,6 +173,14 @@ function AppShell() {
                   }
                 />
               }
+            />
+            <Route
+              path="/expenses"
+              element={<ExpensePage showEmoji={showEmoji} />}
+            />
+            <Route
+              path="/income"
+              element={<SideIncomePage showEmoji={showEmoji} />}
             />
             <Route
               path="/insights/side-income"
@@ -228,7 +234,6 @@ function AppShell() {
         </main>
         <MobileNavigation showEmoji={showEmoji} />
       </div>
-      {isInsightsRoute && <InsightsStatusBar />}
       {anomaly?.visible && (
         <section className="reliability-anomaly-banner" role="alert">
           <p>检测到账单数量异常减少，可能是浏览器清理了本地数据。</p>
@@ -511,55 +516,6 @@ function ProfileAction({
   )
 }
 
-function InsightsStatusBar() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const isSideIncome = location.pathname === '/insights/side-income'
-
-  const switchSection = (target: 'overview' | 'side-income') => {
-    if (
-      (target === 'overview' && !isSideIncome) ||
-      (target === 'side-income' && isSideIncome)
-    ) {
-      return
-    }
-    const path =
-      target === 'overview' ? '/insights' : '/insights/side-income'
-    navigate(`${path}${location.search}`, {
-      state: { sourceScrollY: window.scrollY },
-    })
-  }
-
-  return (
-    <nav
-      aria-label="洞察内容切换"
-      className="insights-status-bar"
-      role="tablist"
-    >
-      <button
-        aria-selected={!isSideIncome}
-        className={`insights-status-option${!isSideIncome ? ' is-active' : ''}`}
-        onClick={() => switchSection('overview')}
-        role="tab"
-        type="button"
-      >
-        <ChartNoAxesCombined aria-hidden="true" size={18} />
-        <span>收支洞察</span>
-      </button>
-      <button
-        aria-selected={isSideIncome}
-        className={`insights-status-option${isSideIncome ? ' is-active' : ''}`}
-        onClick={() => switchSection('side-income')}
-        role="tab"
-        type="button"
-      >
-        <WalletCards aria-hidden="true" size={18} />
-        <span>副业收入</span>
-      </button>
-    </nav>
-  )
-}
-
 function MobileNavigation({ showEmoji }: { showEmoji: boolean }) {
   return (
     <nav aria-label="主导航" className="mobile-navigation">
@@ -583,8 +539,57 @@ function DesktopNavigation({ showEmoji }: { showEmoji: boolean }) {
 function NavigationLinks({ showEmoji }: { showEmoji: boolean }) {
   const location = useLocation()
   const billOrigin = new URLSearchParams(location.search).get('from')
+  const isCurrentPage = (to: string) => {
+    if (to === '/') {
+      return location.pathname === '/' || (location.pathname === '/bills' && billOrigin === '/')
+    }
+
+    if (to === '/expenses') {
+      return (
+        location.pathname === '/expenses' ||
+        (location.pathname === '/bills' && billOrigin?.startsWith('/expenses') === true)
+      )
+    }
+
+    if (to === '/income') {
+      return (
+        location.pathname === '/income' ||
+        location.pathname === '/insights/side-income' ||
+        (location.pathname === '/bills' &&
+          (billOrigin?.startsWith('/income') === true ||
+            billOrigin?.startsWith('/insights/side-income') === true))
+      )
+    }
+
+    if (to === '/insights') {
+      return (
+        location.pathname === '/insights' ||
+        (location.pathname === '/bills' &&
+          billOrigin?.startsWith('/insights') === true &&
+          billOrigin?.startsWith('/insights/side-income') !== true)
+      )
+    }
+
+    return (
+      location.pathname.startsWith('/profile') ||
+      location.pathname === '/backup' ||
+      location.pathname === '/trash'
+    )
+  }
   const links = [
     { to: '/', label: '首页', emoji: '🏠', icon: <House aria-hidden="true" /> },
+    {
+      to: '/expenses',
+      label: '支出',
+      emoji: '🧾',
+      icon: <ArrowDownRight aria-hidden="true" />,
+    },
+    {
+      to: '/income',
+      label: '收入',
+      emoji: '💰',
+      icon: <ArrowUpRight aria-hidden="true" />,
+    },
     {
       to: '/insights',
       label: '洞察',
@@ -602,18 +607,7 @@ function NavigationLinks({ showEmoji }: { showEmoji: boolean }) {
   return (
     <div className="navigation-links">
       {links.map((link) => {
-        const isCurrent =
-          link.to === '/'
-            ? location.pathname === '/' ||
-              (location.pathname === '/bills' && billOrigin === '/')
-            : link.to === '/profile'
-              ? location.pathname.startsWith('/profile') ||
-                location.pathname === '/backup' ||
-                location.pathname === '/trash'
-              : location.pathname.startsWith(link.to) ||
-                (link.to === '/insights' &&
-                  location.pathname === '/bills' &&
-                  billOrigin?.startsWith('/insights') === true)
+        const isCurrent = isCurrentPage(link.to)
 
         return (
           <NavLink

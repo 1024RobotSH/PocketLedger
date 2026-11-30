@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowDownRight,
-  ArrowLeft,
   ArrowUpRight,
   CalendarDays,
   ChartNoAxesCombined,
@@ -28,7 +27,6 @@ import {
   setIncomeTarget,
   type IncomeTargetHistoryItem,
   type IncomeTargetProgress,
-  type MonthTrendPoint,
   type OverviewStatistics,
   type SideIncomeStatistics,
   type StatisticsGroup,
@@ -45,11 +43,10 @@ import {
 import './InsightsPage.css'
 
 const periodOptions: Array<{ value: StatisticsRange; label: string }> = [
+  { value: 'day', label: '日' },
+  { value: 'week', label: '周' },
   { value: 'current-month', label: '本月' },
-  { value: 'previous-month', label: '上月' },
-  { value: '3-months', label: '3个月' },
-  { value: '6-months', label: '6个月' },
-  { value: '12-months', label: '12个月' },
+  { value: 'year', label: '年' },
   { value: 'custom', label: '自定义' },
 ]
 
@@ -70,8 +67,6 @@ interface PeriodControls {
 }
 
 export function InsightsPage({ showEmoji }: InsightsPageProps) {
-  const navigate = useNavigate()
-  const location = useLocation()
   const controls = usePeriodControls()
   const [statistics, setStatistics] = useState<OverviewStatistics>()
   const [loadError, setLoadError] = useState('')
@@ -102,27 +97,14 @@ export function InsightsPage({ showEmoji }: InsightsPageProps) {
     }
   }, [controls.range, startDate, endDate, refresh])
 
-  const viewSideIncome = () => {
-    navigate(`/insights/side-income?${controls.searchParams.toString()}`, {
-      state: { sourceScrollY: window.scrollY },
-    })
-  }
-  const openBills = (filters: BillNavigationFilters) =>
-    navigateToBills(navigate, location.pathname, location.search, filters)
-
   return (
     <section aria-labelledby="insights-title" className="insights-page">
       <PageHeader
         title="洞察"
-        subtitle="读懂你的收支"
+        subtitle="收支关系与消费提醒"
         showEmoji={showEmoji}
       />
       <PeriodSelector controls={controls} />
-      <ConsumptionInsightSection
-        showEmoji={showEmoji}
-        statisticsReady={Boolean(statistics)}
-      />
-
       {loadError ? (
         <LoadError
           message={loadError}
@@ -133,96 +115,122 @@ export function InsightsPage({ showEmoji }: InsightsPageProps) {
           正在整理你的收支…
         </div>
       ) : (
+        <section className="card insights-summary" aria-label="收支关系">
+          <div className="insights-summary-main">
+            <span className="supporting-text">{periodLabel(controls.range)}结余</span>
+            <strong className={statistics.balance >= 0 ? 'income-text' : 'expense-text'}>
+              {formatSignedMoney(statistics.balance)}
+            </strong>
+          </div>
+          <div className="insights-summary-grid">
+            <SummaryMetric label="收入" amount={statistics.income} type="income" />
+            <SummaryMetric label="支出" amount={statistics.expense} type="expense" />
+          </div>
+          <div className="insights-comparison-grid">
+            <ComparisonMetric
+              label="支出 / 收入"
+              value={formatPercent(statistics.expenseIncomeRatio)}
+            />
+            <ComparisonMetric
+              label="收入较上期"
+              value={formatChange(statistics.incomeChangeRate)}
+            />
+            <ComparisonMetric
+              label="支出较上期"
+              value={formatChange(statistics.expenseChangeRate)}
+            />
+          </div>
+        </section>
+      )}
+      <ConsumptionInsightSection
+        showEmoji={showEmoji}
+        statisticsReady={Boolean(statistics)}
+      />
+    </section>
+  )
+}
+
+export function ExpensePage({ showEmoji }: InsightsPageProps) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const controls = usePeriodControls()
+  const [statistics, setStatistics] = useState<OverviewStatistics>()
+  const [loadError, setLoadError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const startDate = controls.customRange?.startDate
+  const endDate = controls.customRange?.endDate
+
+  useEffect(() => {
+    let active = true
+    getOverviewStatistics(
+      controls.range,
+      startDate && endDate ? { startDate, endDate } : undefined,
+    )
+      .then((result) => {
+        if (active) {
+          setStatistics(result)
+          setLoadError('')
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setStatistics(undefined)
+          setLoadError(cause instanceof Error ? cause.message : '支出统计读取失败')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [controls.range, startDate, endDate, refresh])
+
+  const openBills = (filters: BillNavigationFilters) =>
+    navigateToBills(navigate, location.pathname, location.search, filters)
+
+  return (
+    <section aria-labelledby="expense-title" className="insights-page">
+      <PageHeader
+        title="支出"
+        titleId="expense-title"
+        subtitle="只看日常消费"
+        showEmoji={showEmoji}
+      />
+      <PeriodSelector controls={controls} />
+      {loadError ? (
+        <LoadError
+          message={loadError}
+          onRetry={() => setRefresh((version) => version + 1)}
+        />
+      ) : !statistics ? (
+        <div className="card insights-loading" aria-live="polite">正在整理支出…</div>
+      ) : (
         <>
-          <section className="card insights-summary" aria-label="收支总览">
+          <section className="card insights-summary" aria-label="支出总览">
             <div className="insights-summary-main">
-              <span className="supporting-text">总结余</span>
-              <strong className={statistics.balance >= 0 ? 'income-text' : 'expense-text'}>
-                {formatSignedMoney(statistics.balance)}
-              </strong>
+              <span className="supporting-text">{periodLabel(controls.range)}总支出</span>
+              <strong className="expense-text">-{formatMoney(statistics.expense)}</strong>
             </div>
             <div className="insights-summary-grid">
-              <SummaryMetric label="总收入" amount={statistics.income} type="income" />
-              <SummaryMetric label="总支出" amount={statistics.expense} type="expense" />
-            </div>
-            <div className="insights-comparison-grid">
+              <MetricValue label="支出笔数" value={`${statistics.expenseCount} 笔`} />
               <ComparisonMetric
-                label="支出 / 收入"
-                value={formatPercent(statistics.expenseIncomeRatio)}
-              />
-              <ComparisonMetric
-                label="收入环比"
-                value={formatChange(statistics.incomeChangeRate)}
-              />
-              <ComparisonMetric
-                label="支出环比"
+                label="较上期"
                 value={formatChange(statistics.expenseChangeRate)}
               />
             </div>
-          </section>
-
-          <SectionHeading title="收支趋势" detail={periodLabel(controls.range)} />
-          <section className="card analytics-card">
-            <p className="analytics-caption">
-              {statistics.monthlyTrend.length} 个月 · 点击月份查看账单
-            </p>
-            <MonthTrendChart
-              points={statistics.monthlyTrend}
-              onSelect={(point, type) =>
-                openBills({
-                  type,
-                  startDate: point.startDate,
-                  endDate: point.endDate,
-                })
-              }
-            />
-            <div className="chart-legend">
-              <span><i className="legend-dot income-dot" />收入</span>
-              <span><i className="legend-dot expense-dot" />支出</span>
+            <div className="insights-comparison-grid">
+              <ComparisonMetric
+                label="日均支出"
+                value={`-${formatMoney(statistics.averageDailyExpense)}`}
+              />
+              <ComparisonMetric
+                label="单笔最高"
+                value={statistics.highestExpense
+                  ? `-${formatMoney(statistics.highestExpense.amount)}`
+                  : '暂无数据'}
+              />
             </div>
           </section>
 
-          <SectionHeading title="收入构成" detail={`年累计 ${formatMoney(statistics.yearToDateIncome)}`} />
-          <section className="card analytics-card" id="income-statistics">
-            <BreakdownList
-              title="按分类"
-              groups={statistics.incomeCategories}
-              color="income"
-              emptyText="所选周期暂无收入记录"
-              onSelect={(group) =>
-                openBills({
-                  type: 'income',
-                  categoryId: group.id,
-                  startDate: statistics.period.startDate,
-                  endDate: statistics.period.endDate,
-                })
-              }
-            />
-            <BreakdownList
-              title="按渠道"
-              groups={statistics.incomeSources}
-              color="income"
-              emptyText="所选周期暂无收入记录"
-              onSelect={(group) =>
-                openBills({
-                  type: 'income',
-                  sourceId: group.id === 'no-source' ? 'none' : group.id,
-                  startDate: statistics.period.startDate,
-                  endDate: statistics.period.endDate,
-                })
-              }
-            />
-            <div className="analytics-footnote">
-              月均收入 {statistics.averageMonthlyIncome === undefined
-                ? '暂无可比较数据'
-                : `+${formatMoney(statistics.averageMonthlyIncome)}`}
-              {' · '}最高收入月份 {statistics.highestIncomeMonth
-                ? `${statistics.highestIncomeMonth.month} +${formatMoney(statistics.highestIncomeMonth.amount)}`
-                : '暂无数据'}
-            </div>
-          </section>
-
-          <SectionHeading title="支出分类排名" detail={`共 ${statistics.expenseCount} 笔`} />
+          <SectionHeading title="支出分类" detail={`${statistics.expenseCount} 笔`} />
           <section className="card analytics-card" id="expense-statistics">
             <BreakdownList
               groups={statistics.expenseCategories}
@@ -237,59 +245,33 @@ export function InsightsPage({ showEmoji }: InsightsPageProps) {
                 })
               }
             />
-            <div className="analytics-footnote">
-              日均支出 -{formatMoney(statistics.averageDailyExpense)}
-              {' · '}单笔最高 {statistics.highestExpense
-                ? `-${formatMoney(statistics.highestExpense.amount)}`
-                : '暂无数据'}
-            </div>
           </section>
 
-          <SectionHeading title="每日支出" detail={getCurrentLocalMonth()} />
-          <section className="card analytics-card">
-            <DailyTrendChart
-              points={statistics.dailyExpenseTrend}
-              onSelect={(date) =>
-                openBills({ type: 'expense', startDate: date, endDate: date })
-              }
-            />
-          </section>
-
-          <SectionHeading title="每周支出" detail={periodLabel(controls.range)} />
-          <section className="card analytics-card">
-            <WeeklyTrendList
-              points={statistics.weeklyExpenseTrend}
-              onSelect={(point) =>
-                openBills({
-                  type: 'expense',
-                  startDate: point.startDate,
-                  endDate: point.endDate,
-                })
-              }
-            />
-          </section>
-
-          <SectionHeading title="总收入目标" detail="按月记录与追踪" />
-          <IncomeTargetPanel
-            type="total"
-            title="月度总收入目标"
-            onChanged={() => setRefresh((version) => version + 1)}
+          <SectionHeading
+            title={statistics.period.days > 31 ? '每周支出' : '每日支出'}
+            detail={periodLabel(controls.range)}
           />
-
-          <button
-            className="side-income-entry"
-            onClick={viewSideIncome}
-            type="button"
-          >
-            <span className="side-income-entry-icon">
-              {showEmoji ? '📈' : <ChartNoAxesCombined aria-hidden="true" />}
-            </span>
-            <span>
-              <strong>副业收入分析</strong>
-              <small>渠道表现、收入趋势与目标进度</small>
-            </span>
-            <ChevronRight size={20} aria-hidden="true" />
-          </button>
+          <section className="card analytics-card">
+            {statistics.period.days > 31 ? (
+              <WeeklyTrendList
+                points={statistics.weeklyExpenseTrend}
+                onSelect={(point) =>
+                  openBills({
+                    type: 'expense',
+                    startDate: point.startDate,
+                    endDate: point.endDate,
+                  })
+                }
+              />
+            ) : (
+              <DailyTrendChart
+                points={statistics.dailyExpenseTrend}
+                onSelect={(date) =>
+                  openBills({ type: 'expense', startDate: date, endDate: date })
+                }
+              />
+            )}
+          </section>
         </>
       )}
     </section>
@@ -560,36 +542,17 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
     }
   }, [controls.range, startDate, endDate, refresh])
 
-  const routeState =
-    typeof location.state === 'object' && location.state !== null
-      ? (location.state as { sourceScrollY?: unknown })
-      : undefined
-  const returnToInsights = () =>
-    navigate(
-      `/insights?${controls.searchParams.toString()}`,
-      typeof routeState?.sourceScrollY === 'number'
-        ? { state: { restoreScrollY: routeState.sourceScrollY } }
-        : undefined,
-    )
   const openBills = (filters: BillNavigationFilters) =>
     navigateToBills(navigate, location.pathname, location.search, filters)
 
   return (
     <section aria-labelledby="side-income-title" className="insights-page">
-      <header className="secondary-page-header side-income-header">
-        <button
-          aria-label="返回洞察"
-          className="back-button"
-          onClick={returnToInsights}
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
-        <div>
-          <h1 className="page-title" id="side-income-title">副业收入</h1>
-          <p className="page-subtitle">跟踪不同渠道的收入表现</p>
-        </div>
-      </header>
+      <PageHeader
+        title="收入"
+        titleId="side-income-title"
+        subtitle="公众号、知乎及其他渠道"
+        showEmoji={showEmoji}
+      />
       <PeriodSelector controls={controls} />
 
       {loadError ? (
@@ -604,9 +567,11 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
       ) : (
         <>
           <section className="card side-income-summary">
-            <span className="supporting-text">本月副业总收入</span>
+            <span className="supporting-text">
+              {periodLabel(controls.range)}副业总收入
+            </span>
             <strong className="side-income-total income-text">
-              {formatSignedMoney(statistics.currentMonth)}
+              {formatSignedMoney(statistics.periodAmount)}
             </strong>
             <div className="side-income-summary-grid">
               <SummaryMetric label="本年度累计" amount={statistics.yearToDate} type="income" />
@@ -616,31 +581,35 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
                 value={formatPercent(statistics.shareOfTotalIncome)}
               />
               <ComparisonMetric
-                label="较上月"
-                value={formatChange(statistics.monthChangeRate)}
+                label="较上期"
+                value={formatChange(statistics.periodChangeRate)}
               />
             </div>
           </section>
 
-          <SectionHeading title="渠道月度收入" detail="点击月份查看账单" />
-          <section className="card analytics-card">
-            <SideIncomeTrend
-              statistics={statistics}
-              onSelect={(month) =>
-                openBills({ type: 'income', startDate: month.startDate, endDate: month.endDate })
-              }
-            />
-            <div className="chart-legend">
-              {statistics.sources.map(({ source }) => (
-                <span key={source.id}>
-                  <i className={`legend-dot ${sourceColorClass(source.id)}`} />
-                  {source.name}
-                </span>
-              ))}
-            </div>
-          </section>
+          {statistics.period.days > 31 && statistics.monthlyTrend.length > 1 && (
+            <>
+              <SectionHeading title="渠道月度收入" detail="点击月份查看账单" />
+              <section className="card analytics-card">
+                <SideIncomeTrend
+                  statistics={statistics}
+                  onSelect={(month) =>
+                    openBills({ type: 'income', startDate: month.startDate, endDate: month.endDate })
+                  }
+                />
+                <div className="chart-legend">
+                  {statistics.sources.map(({ source }) => (
+                    <span key={source.id}>
+                      <i className={`legend-dot ${sourceColorClass(source.id)}`} />
+                      {source.name}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
 
-          <SectionHeading title="渠道表现" detail="本月 · 年累计 · 历史" />
+          <SectionHeading title="渠道表现" detail="所选周期 · 年累计 · 历史" />
           {statistics.sources.map((item) => (
             <section className="card channel-card" key={item.source.id}>
               <button
@@ -659,7 +628,7 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
                   {showEmoji ? item.source.icon : <ChartNoAxesCombined aria-hidden="true" />}
                 </span>
                 <span className="channel-name">{item.source.name}</span>
-                <strong className="income-text">{formatSignedMoney(item.currentMonth)}</strong>
+                <strong className="income-text">{formatSignedMoney(item.periodAmount)}</strong>
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
               <div className="channel-metrics">
@@ -712,6 +681,12 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
           <IncomeTargetPanel
             type="side"
             title="月度副业收入目标"
+            onChanged={() => setRefresh((version) => version + 1)}
+          />
+          <SectionHeading title="全部收入目标" detail="包含工资等所有收入" />
+          <IncomeTargetPanel
+            type="total"
+            title="月度总收入目标"
             onChanged={() => setRefresh((version) => version + 1)}
           />
         </>
@@ -826,17 +801,19 @@ function PeriodSelector({ controls }: { controls: PeriodControls }) {
 
 function PageHeader({
   title,
+  titleId = 'insights-title',
   subtitle,
   showEmoji,
 }: {
   title: string
+  titleId?: string
   subtitle: string
   showEmoji: boolean
 }) {
   return (
     <header className="page-header">
       <div>
-        <h1 className="page-title" id="insights-title">{title}</h1>
+        <h1 className="page-title" id={titleId}>{title}</h1>
         <p className="page-subtitle">{subtitle}</p>
       </div>
       <div className="avatar" aria-label="简账个人中心">
@@ -883,46 +860,6 @@ function SectionHeading({ title, detail }: { title: string; detail?: string }) {
   )
 }
 
-function MonthTrendChart({
-  points,
-  onSelect,
-}: {
-  points: MonthTrendPoint[]
-  onSelect: (point: MonthTrendPoint, type: TransactionType) => void
-}) {
-  const maxAmount = Math.max(1, ...points.flatMap(({ income, expense }) => [income, expense]))
-  if (points.length === 0 || maxAmount === 1 && points.every(({ income, expense }) => !income && !expense)) {
-    return <EmptyChart text="所选周期暂无收支记录" />
-  }
-  return (
-    <div className="month-trend-scroll">
-      <div className="month-trend-chart">
-        {points.map((point) => (
-          <div className="month-trend-column" key={point.month}>
-            <div className="month-trend-bars">
-              <ChartBar
-                amount={point.income}
-                color="income"
-                label={`${point.month}收入 +${formatMoney(point.income)}`}
-                maxAmount={maxAmount}
-                onClick={() => onSelect(point, 'income')}
-              />
-              <ChartBar
-                amount={point.expense}
-                color="expense"
-                label={`${point.month}支出 -${formatMoney(point.expense)}`}
-                maxAmount={maxAmount}
-                onClick={() => onSelect(point, 'expense')}
-              />
-            </div>
-            <span>{point.month.slice(2)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function DailyTrendChart({
   points,
   onSelect,
@@ -932,7 +869,7 @@ function DailyTrendChart({
 }) {
   const maxAmount = Math.max(1, ...points.map(({ amount }) => amount))
   if (points.every(({ amount }) => amount === 0)) {
-    return <EmptyChart text="本月还没有支出记录" />
+    return <EmptyChart text="所选周期暂无支出记录" />
   }
   return (
     <div className="daily-trend-scroll">
@@ -991,34 +928,6 @@ function WeeklyTrendList({
         </button>
       ))}
     </div>
-  )
-}
-
-function ChartBar({
-  amount,
-  color,
-  label,
-  maxAmount,
-  onClick,
-}: {
-  amount: number
-  color: 'income' | 'expense'
-  label: string
-  maxAmount: number
-  onClick: () => void
-}) {
-  return (
-    <button
-      aria-label={`${label}，查看账单`}
-      className="month-bar-button"
-      onClick={onClick}
-      type="button"
-    >
-      <i
-        className={`month-bar-fill ${color}-fill`}
-        style={{ height: `${Math.max(amount > 0 ? 4 : 0, (amount / maxAmount) * 100)}%` }}
-      />
-    </button>
   )
 }
 
@@ -1333,20 +1242,23 @@ function navigateToBills(
 
 function parseRange(value: string | null): StatisticsRange {
   const legacy: Record<string, StatisticsRange> = {
-    本月: 'current-month',
-    上月: 'previous-month',
-    '3个月': '3-months',
-    '6个月': '6-months',
-    '12个月': '12-months',
+    'previous-month': 'current-month',
+    '3-months': 'year',
+    '6-months': 'year',
+    '12-months': 'year',
+    上月: 'current-month',
+    '3个月': 'year',
+    '6个月': 'year',
+    '12个月': 'year',
   }
   if (value && value in legacy) return legacy[value]
   return periodOptions.some(({ value: option }) => option === value)
     ? (value as StatisticsRange)
-    : '6-months'
+    : 'current-month'
 }
 
 function periodLabel(range: StatisticsRange): string {
-  return periodOptions.find((option) => option.value === range)?.label ?? '6个月'
+  return periodOptions.find((option) => option.value === range)?.label ?? '本月'
 }
 
 function formatMoney(cents: number): string {

@@ -42,9 +42,23 @@ describe('statisticsService', () => {
     await db.delete()
   })
 
-  it('resolves rolling months, previous month and custom periods across year boundaries', () => {
+  it('resolves day, week, month, year and custom periods across boundaries', () => {
     const now = new Date(2026, 0, 15, 12)
 
+    expect(resolveStatisticsPeriod('day', undefined, now)).toMatchObject({
+      startDate: '2026-01-15',
+      endDate: '2026-01-15',
+      comparisonStartDate: '2026-01-14',
+      comparisonEndDate: '2026-01-14',
+      days: 1,
+    })
+    expect(resolveStatisticsPeriod('week', undefined, now)).toMatchObject({
+      startDate: '2026-01-12',
+      endDate: '2026-01-18',
+      comparisonStartDate: '2026-01-05',
+      comparisonEndDate: '2026-01-11',
+      days: 7,
+    })
     expect(resolveStatisticsPeriod('current-month', undefined, now)).toMatchObject({
       startDate: '2026-01-01',
       endDate: '2026-01-31',
@@ -52,12 +66,19 @@ describe('statisticsService', () => {
       comparisonEndDate: '2025-12-31',
       days: 31,
     })
-    expect(resolveStatisticsPeriod('6-months', undefined, now).startDate).toBe(
-      '2025-08-01',
-    )
-    expect(resolveStatisticsPeriod('previous-month', undefined, now).startDate).toBe(
-      '2025-12-01',
-    )
+    expect(resolveStatisticsPeriod('year', undefined, now)).toMatchObject({
+      startDate: '2026-01-01',
+      endDate: '2026-01-15',
+      comparisonStartDate: '2025-01-01',
+      comparisonEndDate: '2025-01-15',
+      days: 15,
+    })
+    expect(resolveStatisticsPeriod('year', undefined, new Date(2024, 1, 29, 12)))
+      .toMatchObject({
+        startDate: '2024-01-01',
+        endDate: '2024-02-29',
+        comparisonEndDate: '2023-02-28',
+      })
     expect(
       resolveStatisticsPeriod(
         'custom',
@@ -241,8 +262,10 @@ describe('statisticsService', () => {
       previousMonth: 8000,
       yearToDate: 12000,
       allTime: 20000,
+      periodAmount: 12000,
       shareOfTotalIncome: (12000 / 112000) * 100,
       monthChangeRate: 50,
+      periodChangeRate: 50,
     })
     expect(side.sources.find(({ source }) => source.id === 'wechat')).toMatchObject({
       currentMonth: 12000,
@@ -250,6 +273,14 @@ describe('statisticsService', () => {
       periodAmount: 12000,
       categories: [{ id: 'wechat-traffic', amount: 12000, share: 100 }],
     })
+
+    const dailySide = await getSideIncomeStatistics(
+      'day',
+      undefined,
+      repositories,
+      new Date(2026, 0, 3, 12),
+    )
+    expect(dailySide.periodAmount).toBe(12000)
   })
 
   it('inherits monthly targets, reports completion above 100%, and removes month overrides', async () => {
@@ -332,7 +363,7 @@ describe('statisticsService', () => {
 
     const queryStart = performance.now()
     const overview = await getOverviewStatistics(
-      '12-months',
+      'year',
       undefined,
       repositories,
       new Date(2026, 11, 15, 12),
@@ -340,7 +371,7 @@ describe('statisticsService', () => {
     const overviewDuration = performance.now() - queryStart
     const sideStart = performance.now()
     const side = await getSideIncomeStatistics(
-      '12-months',
+      'year',
       undefined,
       repositories,
       new Date(2026, 11, 15, 12),

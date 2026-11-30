@@ -12,11 +12,10 @@ import { TransactionRepository } from '../repositories/transactionRepository'
 import { getCurrentLocalDate } from './transactionService'
 
 export type StatisticsRange =
+  | 'day'
+  | 'week'
   | 'current-month'
-  | 'previous-month'
-  | '3-months'
-  | '6-months'
-  | '12-months'
+  | 'year'
   | 'custom'
 
 export interface StatisticsPeriod {
@@ -108,10 +107,12 @@ export interface SideIncomeStatistics {
   period: StatisticsPeriod
   currentMonth: number
   previousMonth: number
+  periodAmount: number
   yearToDate: number
   allTime: number
   shareOfTotalIncome: number | undefined
   monthChangeRate: number | undefined
+  periodChangeRate: number | undefined
   monthlyTrend: Array<{
     month: string
     startDate: string
@@ -156,6 +157,35 @@ export function resolveStatisticsPeriod(
   let comparisonStartDate: string
   let comparisonEndDate: string
 
+  if (range === 'day') {
+    startDate = today
+    endDate = today
+    comparisonStartDate = addDays(today, -1)
+    comparisonEndDate = comparisonStartDate
+  } else if (range === 'week') {
+    startDate = startOfIsoWeek(today)
+    endDate = addDays(startDate, 6)
+    comparisonEndDate = addDays(startDate, -1)
+    comparisonStartDate = addDays(comparisonEndDate, -6)
+  } else if (range === 'current-month') {
+    startDate = `${currentMonth}-01`
+    endDate = lastDayOfMonth(currentMonth)
+    const previousMonth = addMonths(currentMonth, -1)
+    comparisonStartDate = `${previousMonth}-01`
+    comparisonEndDate = lastDayOfMonth(previousMonth)
+  } else if (range === 'year') {
+    const year = Number(today.slice(0, 4))
+    startDate = `${year}-01-01`
+    endDate = today
+    comparisonStartDate = `${year - 1}-01-01`
+    comparisonEndDate = clampDateToYear(today, year - 1)
+  } else {
+    startDate = ''
+    endDate = ''
+    comparisonStartDate = ''
+    comparisonEndDate = ''
+  }
+
   if (range === 'custom') {
     if (
       !customRange ||
@@ -180,24 +210,6 @@ export function resolveStatisticsPeriod(
     }
   }
 
-  let firstMonth: string
-  let monthCount: number
-  if (range === 'current-month') {
-    firstMonth = currentMonth
-    monthCount = 1
-  } else if (range === 'previous-month') {
-    firstMonth = addMonths(currentMonth, -1)
-    monthCount = 1
-  } else {
-    monthCount = range === '3-months' ? 3 : range === '6-months' ? 6 : 12
-    firstMonth = addMonths(currentMonth, -(monthCount - 1))
-  }
-
-  startDate = `${firstMonth}-01`
-  endDate = lastDayOfMonth(addMonths(firstMonth, monthCount - 1))
-  comparisonEndDate = addDays(startDate, -1)
-  comparisonStartDate = addMonths(startDate.slice(0, 7), -monthCount) + '-01'
-
   return {
     startDate,
     endDate,
@@ -209,7 +221,7 @@ export function resolveStatisticsPeriod(
 }
 
 export async function getOverviewStatistics(
-  range: StatisticsRange = '6-months',
+  range: StatisticsRange = 'current-month',
   customRange?: { startDate: string; endDate: string },
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
   now = new Date(),
@@ -254,16 +266,6 @@ export async function getOverviewStatistics(
       expense: sum(transactions.filter((transaction) => transaction.type === 'expense')),
     }
   })
-  const currentMonth = getCurrentLocalDate(now).slice(0, 7)
-  const currentMonthRange = {
-    startDate: `${currentMonth}-01`,
-    endDate: lastDayOfMonth(currentMonth),
-  }
-  const thisMonthExpenses = withinPeriod(
-    data.transactions.filter((transaction) => transaction.type === 'expense'),
-    currentMonthRange.startDate,
-    currentMonthRange.endDate,
-  )
   const year = getCurrentLocalDate(now).slice(0, 4)
   const yearToDateIncome = sum(
     data.transactions.filter(
@@ -311,7 +313,11 @@ export async function getOverviewStatistics(
       previousExpenseTransactions,
     ),
     monthlyTrend,
-    dailyExpenseTrend: buildDailyTrend(thisMonthExpenses, currentMonth),
+    dailyExpenseTrend: buildDailyTrend(
+      withinPeriod(expenseTransactions, period.startDate, period.endDate),
+      period.startDate,
+      period.endDate,
+    ),
     weeklyExpenseTrend: buildWeeklyTrend(
       data.transactions,
       period.startDate,
@@ -329,7 +335,7 @@ export async function getOverviewStatistics(
 }
 
 export async function getSideIncomeStatistics(
-  range: StatisticsRange = '6-months',
+  range: StatisticsRange = 'current-month',
   customRange?: { startDate: string; endDate: string },
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
   now = new Date(),
@@ -444,6 +450,7 @@ export async function getSideIncomeStatistics(
     period,
     currentMonth: sum(currentMonthIncome),
     previousMonth: sum(previousMonthIncome),
+    periodAmount: sum(periodSideIncome),
     yearToDate,
     allTime,
     shareOfTotalIncome: ratio(sum(currentMonthIncome), sum(
@@ -455,6 +462,10 @@ export async function getSideIncomeStatistics(
       ),
     )),
     monthChangeRate: changeRate(sum(currentMonthIncome), sum(previousMonthIncome)),
+    periodChangeRate: changeRate(
+      sum(periodSideIncome),
+      sum(previousPeriodSideIncome),
+    ),
     monthlyTrend,
     categories: aggregateGroups(
       periodSideIncome,
@@ -639,7 +650,8 @@ function aggregateGroups(
 
 function buildDailyTrend(
   transactions: Transaction[],
-  month: string,
+  startDate: string,
+  endDate: string,
 ): DayTrendPoint[] {
   const amounts = new Map<string, number>()
   for (const transaction of transactions) {
@@ -648,13 +660,11 @@ function buildDailyTrend(
       addSafe(amounts.get(transaction.transactionDate) ?? 0, transaction.amount),
     )
   }
-  return Array.from(
-    { length: daysInMonth(month) },
-    (_, index): DayTrendPoint => {
-      const date = `${month}-${String(index + 1).padStart(2, '0')}`
-      return { date, amount: amounts.get(date) ?? 0 }
-    },
-  )
+  const count = daysBetween(startDate, endDate) + 1
+  return Array.from({ length: count }, (_, index): DayTrendPoint => {
+    const date = addDays(startDate, index)
+    return { date, amount: amounts.get(date) ?? 0 }
+  })
 }
 
 function buildWeeklyTrend(
@@ -858,6 +868,14 @@ function daysInMonth(month: string): number {
 
 function lastDayOfMonth(month: string): string {
   return `${month}-${String(daysInMonth(month)).padStart(2, '0')}`
+}
+
+function clampDateToYear(date: string, year: number): string {
+  const month = Number(date.slice(5, 7))
+  const day = Number(date.slice(8, 10))
+  const monthString = String(month).padStart(2, '0')
+  const clampedDay = Math.min(day, daysInMonth(`${year}-${monthString}`))
+  return `${year}-${monthString}-${String(clampedDay).padStart(2, '0')}`
 }
 
 function addMonths(month: string, amount: number): string {

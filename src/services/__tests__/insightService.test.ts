@@ -66,8 +66,8 @@ describe('insightService', () => {
     expect(initial.items[0]).toMatchObject({
       text: '本月支出较上月增加20.0%，建议关注消费变化。',
       target: {
-        path: '/insights',
-        query: { range: 'current-month', focus: 'expense' },
+        path: '/expenses',
+        query: { range: 'current-month' },
       },
     })
     expect(initial.items[1].target.query).toMatchObject({
@@ -207,7 +207,7 @@ describe('insightService', () => {
     expect(channelRules[0].text).toContain('本月知乎收入为150.00元，较上月增加50.00元')
     expect(channelRules[1]).toMatchObject({
       text: '知乎占副业收入的100.0%，是当前副业收入的主要来源。',
-      target: { path: '/insights/side-income' },
+      target: { path: '/income' },
     })
   })
 
@@ -238,7 +238,7 @@ describe('insightService', () => {
       target: {
         path: '/insights',
         query: {
-          range: '3-months',
+          range: 'year',
           focus: 'category-trend',
           categoryId: 'expense-food',
         },
