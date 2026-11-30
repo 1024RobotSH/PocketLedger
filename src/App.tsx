@@ -143,9 +143,12 @@ function AppShell() {
   const announceComingSoon = (feature: string) => {
     setNotice(`${feature}将在后续阶段接入`)
   }
+  const isInsightsRoute =
+    location.pathname === '/insights' ||
+    location.pathname === '/insights/side-income'
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${isInsightsRoute ? ' insights-context' : ''}`}>
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
@@ -225,6 +228,7 @@ function AppShell() {
         </main>
         <MobileNavigation showEmoji={showEmoji} />
       </div>
+      {isInsightsRoute && <InsightsStatusBar />}
       {anomaly?.visible && (
         <section className="reliability-anomaly-banner" role="alert">
           <p>检测到账单数量异常减少，可能是浏览器清理了本地数据。</p>
@@ -504,6 +508,55 @@ function ProfileAction({
       <span className="profile-action-label">{label}</span>
       <ChevronRight className="chevron-icon" size={18} aria-hidden="true" />
     </button>
+  )
+}
+
+function InsightsStatusBar() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const isSideIncome = location.pathname === '/insights/side-income'
+
+  const switchSection = (target: 'overview' | 'side-income') => {
+    if (
+      (target === 'overview' && !isSideIncome) ||
+      (target === 'side-income' && isSideIncome)
+    ) {
+      return
+    }
+    const path =
+      target === 'overview' ? '/insights' : '/insights/side-income'
+    navigate(`${path}${location.search}`, {
+      state: { sourceScrollY: window.scrollY },
+    })
+  }
+
+  return (
+    <nav
+      aria-label="洞察内容切换"
+      className="insights-status-bar"
+      role="tablist"
+    >
+      <button
+        aria-selected={!isSideIncome}
+        className={`insights-status-option${!isSideIncome ? ' is-active' : ''}`}
+        onClick={() => switchSection('overview')}
+        role="tab"
+        type="button"
+      >
+        <ChartNoAxesCombined aria-hidden="true" size={18} />
+        <span>收支洞察</span>
+      </button>
+      <button
+        aria-selected={isSideIncome}
+        className={`insights-status-option${isSideIncome ? ' is-active' : ''}`}
+        onClick={() => switchSection('side-income')}
+        role="tab"
+        type="button"
+      >
+        <WalletCards aria-hidden="true" size={18} />
+        <span>副业收入</span>
+      </button>
+    </nav>
   )
 }
 
