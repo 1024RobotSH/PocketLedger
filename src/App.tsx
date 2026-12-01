@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -41,6 +41,13 @@ import { SettingsRepository } from './repositories/settingsRepository'
 import './App.css'
 
 type ThemeMode = 'system' | 'light' | 'dark'
+const CategoryManagementPage = lazy(
+  () => import('./pages/CategoryManagementPage'),
+)
+const IncomeSourceManagementPage = lazy(
+  () => import('./pages/IncomeSourceManagementPage'),
+)
+
 function App() {
   return (
     <HashRouter>
@@ -142,9 +149,6 @@ function AppShell() {
     }
   }, [location.key, location.state])
 
-  const announceComingSoon = (feature: string) => {
-    setNotice(`${feature}将在后续阶段接入`)
-  }
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
@@ -195,8 +199,23 @@ function AppShell() {
                   setThemeMode={changeThemeMode}
                   showEmoji={showEmoji}
                   setShowEmoji={changeShowEmoji}
-                  announceComingSoon={announceComingSoon}
                 />
+              }
+            />
+            <Route
+              path="/categories"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <CategoryManagementPage showEmoji={showEmoji} />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/income-sources"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <IncomeSourceManagementPage showEmoji={showEmoji} />
+                </Suspense>
               }
             />
             <Route path="/backup" element={<BackupPage />} />
@@ -276,13 +295,11 @@ function ProfilePage({
   setThemeMode,
   showEmoji,
   setShowEmoji,
-  announceComingSoon,
 }: {
   themeMode: ThemeMode
   setThemeMode: (mode: ThemeMode) => void
   showEmoji: boolean
   setShowEmoji: (show: boolean) => void
-  announceComingSoon: (feature: string) => void
 }) {
   const navigate = useNavigate()
   const [backupReminderVisible, setBackupReminderVisible] = useState(false)
@@ -354,12 +371,12 @@ function ProfilePage({
         <ProfileAction
           icon={<Tags aria-hidden="true" />}
           label="分类管理"
-          onClick={() => announceComingSoon('分类管理')}
+          onClick={() => navigate('/categories')}
         />
         <ProfileAction
           icon={<WalletCards aria-hidden="true" />}
           label="收入渠道管理"
-          onClick={() => announceComingSoon('收入渠道管理')}
+          onClick={() => navigate('/income-sources')}
         />
         <ProfileAction
           icon={<ShieldCheck aria-hidden="true" />}
@@ -437,6 +454,14 @@ function ProfilePage({
         </div>
       </section>
     </section>
+  )
+}
+
+function PageLoading() {
+  return (
+    <div className="card management-empty" aria-live="polite">
+      正在加载页面…
+    </div>
   )
 }
 
@@ -572,6 +597,8 @@ function NavigationLinks({ showEmoji }: { showEmoji: boolean }) {
 
     return (
       location.pathname.startsWith('/profile') ||
+      location.pathname === '/categories' ||
+      location.pathname === '/income-sources' ||
       location.pathname === '/backup' ||
       location.pathname === '/trash'
     )

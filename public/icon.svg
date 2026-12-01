@@ -1,6 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#16A34A"/>
-  <path d="M112 156c0-22 18-40 40-40h204c22 0 40 18 40 40v40h-62c-34 0-62 28-62 62s28 62 62 62h62v40c0 22-18 40-40 40H152c-22 0-40-18-40-40V156Z" fill="#fff"/>
-  <path d="M334 216h78v84h-78a42 42 0 0 1 0-84Z" fill="#DCFCE7"/>
-  <circle cx="334" cy="258" r="10" fill="#15803D"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="brand" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#brand)"/>
+  <g fill="#FFFFFF">
+    <path d="M 512 446 C 512 420 494 402 464 397 L 306 365 C 258 357 222 385 222 429 L 222 635 C 222 675 247 698 284 705 L 416 731 C 454 739 484 752 512 776 Z"/>
+    <path d="M 512 446 C 512 420 530 402 560 397 L 718 365 C 766 357 802 385 802 429 L 802 635 C 802 675 777 698 740 705 L 608 731 C 570 739 540 752 512 776 Z"/>
+  </g>
+  <g fill="none" stroke="#86EFAC" stroke-width="16" stroke-linecap="round">
+    <path d="M 276 477 C 332 485 389 494 451 509"/><path d="M 276 536 C 337 545 394 557 451 574"/><path d="M 277 595 C 337 606 394 619 451 638"/><path d="M 573 509 C 635 494 692 485 748 477"/><path d="M 573 574 C 630 557 687 545 748 536"/><path d="M 573 638 C 630 619 687 606 747 595"/>
+  </g>
+  <path d="M 512 452 C 512 548 512 661 512 768" fill="none" stroke="#DCFCE7" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 512 403 C 513 363 510 325 512 278" fill="none" stroke="#DCFCE7" stroke-width="20" stroke-linecap="round"/>
+  <g fill="#86EFAC">
+    <path d="M 508 298 C 470 290 430 268 410 237 C 386 200 397 161 414 137 C 458 148 492 180 507 219 C 517 245 517 274 508 298 Z"/>
+    <path d="M 516 291 C 520 252 539 214 572 190 C 609 163 651 166 679 180 C 673 223 649 259 613 279 C 584 294 548 301 516 291 Z"/>
+  </g>
+  <g fill="none" stroke="#DCFCE7" stroke-width="8" stroke-linecap="round">
+    <path d="M 507 276 C 474 250 447 219 422 178"/>
+    <path d="M 521 276 C 566 260 608 231 650 191"/>
+  </g>
 </svg>
