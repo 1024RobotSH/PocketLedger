@@ -1,16 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import {
-  ArrowLeft,
-  ArrowDownRight,
-  ArrowUpRight,
-  CalendarDays,
-  ChartNoAxesCombined,
-  ChevronRight,
-  CircleDollarSign,
-  Repeat2,
-  TrendingUp,
-  type LucideIcon,
-} from 'lucide-react'
+﻿import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeft, ChartNoAxesCombined, ChevronRight } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type {
   IncomeCategoryGroup,
@@ -25,6 +14,7 @@ import {
   getIncomeTargetHistory,
   getIncomeTargetProgress,
   getCategoryStatistics,
+  getLastMonthsTrend,
   getOverviewStatistics,
   getSideIncomeStatistics,
   setIncomeTarget,
@@ -32,24 +22,26 @@ import {
   type IncomeTargetProgress,
   type CategoryStatistics,
   type ExpenseTrendPoint,
+  type MonthTrendPoint,
   type OverviewStatistics,
   type SideIncomeStatistics,
   type StatisticsGroup,
   type StatisticsRange,
 } from '../services/statisticsService'
-import {
-  getConsumptionInsights,
-  getExpenseCategoryTrend,
-  type CategoryExpenseTrend,
-  type InsightItem,
-  type InsightRuleId,
-} from '../services/insightService'
 import './InsightsPage.css'
 
-const periodOptions: Array<{ value: StatisticsRange; label: string }> = [
+const INSIGHT_PERIOD_OPTIONS: Array<{ value: StatisticsRange; label: string }> = [
+  { value: '1-month', label: '本月' },
+  { value: '3-months', label: '3个月' },
+  { value: '6-months', label: '6个月' },
+  { value: '12-months', label: '12个月' },
+  { value: '24-months', label: '24个月' },
+]
+
+const CALENDAR_PERIOD_OPTIONS: Array<{ value: StatisticsRange; label: string }> = [
   { value: 'day', label: '本日' },
   { value: 'week', label: '本周' },
-  { value: 'current-month', label: '本月' },
+  { value: 'month', label: '本月' },
   { value: 'year', label: '本年' },
   { value: 'custom', label: '自定义' },
 ]
@@ -78,10 +70,12 @@ interface PeriodControls {
 }
 
 export function InsightsPage({ showEmoji }: InsightsPageProps) {
+  const navigate = useNavigate()
   const controls = usePeriodControls()
   const [statistics, setStatistics] = useState<OverviewStatistics>()
   const [loadError, setLoadError] = useState('')
   const [refresh, setRefresh] = useState(0)
+  const [monthlyTrend6, setMonthlyTrend6] = useState<MonthTrendPoint[]>([])
   const startDate = controls.customRange?.startDate
   const endDate = controls.customRange?.endDate
 
@@ -108,6 +102,16 @@ export function InsightsPage({ showEmoji }: InsightsPageProps) {
     }
   }, [controls.range, startDate, endDate, refresh])
 
+  useEffect(() => {
+    let active = true
+    getLastMonthsTrend(6)
+      .then((result) => {
+        if (active) setMonthlyTrend6(result)
+      })
+      .catch(() => { /* ignore */ })
+    return () => { active = false }
+  }, [refresh])
+
   return (
     <section aria-labelledby="insights-title" className="insights-page">
       <PageHeader
@@ -115,7 +119,7 @@ export function InsightsPage({ showEmoji }: InsightsPageProps) {
         subtitle="收支关系与消费提醒"
         showEmoji={showEmoji}
       />
-      <PeriodSelector controls={controls} />
+      <PeriodSelector controls={controls} options={INSIGHT_PERIOD_OPTIONS} />
       {loadError ? (
         <LoadError
           message={loadError}
@@ -153,10 +157,47 @@ export function InsightsPage({ showEmoji }: InsightsPageProps) {
           </div>
         </section>
       )}
-      <ConsumptionInsightSection
-        showEmoji={showEmoji}
-        statisticsReady={Boolean(statistics)}
-      />
+
+      <MonthlyBalanceLineCard data={monthlyTrend6} />
+
+      <div className="insights-quick-links">
+        <button
+          className="quick-link-row quick-link-income"
+          onClick={() => navigate('/income-analysis')}
+          type="button"
+        >
+          <span className="quick-link-icon quick-link-icon-income" aria-hidden="true">📈</span>
+          <span className="quick-link-label">总收入分析</span>
+          <ChevronRight size={18} aria-hidden="true" className="quick-link-chevron" />
+        </button>
+        <button
+          className="quick-link-row quick-link-expense"
+          onClick={() => navigate('/expense-analysis')}
+          type="button"
+        >
+          <span className="quick-link-icon quick-link-icon-expense" aria-hidden="true">📉</span>
+          <span className="quick-link-label">总支出分析</span>
+          <ChevronRight size={18} aria-hidden="true" className="quick-link-chevron" />
+        </button>
+        <button
+          className="quick-link-row quick-link-income"
+          onClick={() => navigate('/side-income-analysis')}
+          type="button"
+        >
+          <span className="quick-link-icon quick-link-icon-income" aria-hidden="true">🪙</span>
+          <span className="quick-link-label">副业收入分析</span>
+          <ChevronRight size={18} aria-hidden="true" className="quick-link-chevron" />
+        </button>
+        <button
+          className="quick-link-row quick-link-insight"
+          onClick={() => navigate('/insight-results')}
+          type="button"
+        >
+          <span className="quick-link-icon quick-link-icon-insight" aria-hidden="true">🔍</span>
+          <span className="quick-link-label">消费洞察结果</span>
+          <ChevronRight size={18} aria-hidden="true" className="quick-link-chevron" />
+        </button>
+      </div>
     </section>
   )
 }
@@ -298,237 +339,6 @@ export function ExpensePage({ showEmoji }: InsightsPageProps) {
       )}
     </section>
   )
-}
-
-function ConsumptionInsightSection({
-  showEmoji,
-  statisticsReady,
-}: {
-  showEmoji: boolean
-  statisticsReady: boolean
-}) {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [searchParams] = useSearchParams()
-  const [analysis, setAnalysis] = useState<Awaited<
-    ReturnType<typeof getConsumptionInsights>
-  >>()
-  const [loadError, setLoadError] = useState('')
-  const [refresh, setRefresh] = useState(0)
-  const [trendResult, setTrendResult] = useState<{
-    categoryId: string
-    value?: CategoryExpenseTrend
-    error?: string
-  }>()
-  const focus = searchParams.get('focus')
-  const categoryId = searchParams.get('categoryId')
-  const trendKey = focus === 'category-trend' && categoryId ? categoryId : ''
-  const currentTrendResult =
-    trendResult?.categoryId === trendKey ? trendResult : undefined
-  const categoryTrend = currentTrendResult?.value
-  const trendError = currentTrendResult?.error ?? ''
-  const trendLoaded = !trendKey || Boolean(currentTrendResult)
-
-  useEffect(() => {
-    let active = true
-    getConsumptionInsights()
-      .then((result) => {
-        if (active) {
-          setAnalysis(result)
-          setLoadError('')
-        }
-      })
-      .catch((cause: unknown) => {
-        if (active) {
-          setAnalysis(undefined)
-          setLoadError(cause instanceof Error ? cause.message : '消费洞察计算失败')
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [refresh])
-
-  useEffect(() => {
-    let active = true
-    if (!trendKey) return
-    getExpenseCategoryTrend(trendKey)
-      .then((result) => {
-        if (active) setTrendResult({ categoryId: trendKey, value: result })
-      })
-      .catch((cause: unknown) => {
-        if (active) {
-          setTrendResult({
-            categoryId: trendKey,
-            error: cause instanceof Error ? cause.message : '分类趋势读取失败',
-          })
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [trendKey])
-
-  useEffect(() => {
-    let targetId: string | undefined
-    if (focus === 'income' || focus === 'expense') {
-      if (!statisticsReady) return
-      targetId = `${focus}-statistics`
-    } else if (focus === 'category-trend') {
-      if (!trendLoaded) return
-      targetId = 'category-trend'
-    }
-    if (!targetId) return
-
-    window.requestAnimationFrame(() => {
-      document.getElementById(targetId)?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      })
-    })
-  }, [focus, statisticsReady, trendLoaded, categoryTrend])
-
-  const openTarget = (item: InsightItem) => {
-    const params = new URLSearchParams(item.target.query)
-    if (item.target.path === '/bills') {
-      params.set('from', `${location.pathname}${location.search}`)
-    }
-    navigate(`${item.target.path}?${params.toString()}`, {
-      state: { sourceScrollY: window.scrollY },
-    })
-  }
-  const openBills = (filters: BillNavigationFilters) =>
-    navigateToBills(navigate, location.pathname, location.search, filters)
-
-  return (
-    <>
-      <SectionHeading title="消费洞察" detail="本地规则分析" />
-      <section
-        aria-label="消费洞察结果"
-        className="card consumption-insights-card"
-        id="consumption-insights"
-      >
-        {loadError ? (
-          <div className="consumption-insights-empty">
-            <p role="alert">暂无分析结果</p>
-            <small>{loadError}</small>
-            <button
-              className="text-button"
-              onClick={() => setRefresh((version) => version + 1)}
-              type="button"
-            >
-              重试
-            </button>
-          </div>
-        ) : !analysis ? (
-          <p className="consumption-insights-empty" aria-live="polite">
-            正在分析本地账单…
-          </p>
-        ) : analysis.insufficientData ? (
-          <p className="consumption-insights-empty">
-            {showEmoji && <span aria-hidden="true">🔍 </span>}
-            数据不足，记满两个月账单后即可查看分析
-          </p>
-        ) : analysis.items.length === 0 ? (
-          <p className="consumption-insights-empty">
-            {showEmoji && <span aria-hidden="true">🌱 </span>}
-            暂无可触发的分析，持续记录即可发现消费变化
-          </p>
-        ) : (
-          <ul className="consumption-insight-list">
-            {analysis.items.map((item) => {
-              const Icon = insightRuleIcons[item.ruleId]
-              return (
-                <li key={item.id}>
-                  <button
-                    aria-label={`${item.ruleId}：${item.text}`}
-                    className="consumption-insight-item"
-                    onClick={() => openTarget(item)}
-                    type="button"
-                  >
-                    <span className={`consumption-insight-icon insight-icon-${item.ruleId.toLowerCase()}`}>
-                      {showEmoji && item.entityIcon
-                        ? item.entityIcon
-                        : <Icon aria-hidden="true" size={18} />}
-                    </span>
-                    <span className="consumption-insight-text">
-                      <span className="consumption-insight-rule">{item.ruleId}</span>
-                      <span>{item.text}</span>
-                    </span>
-                    <ChevronRight aria-hidden="true" className="consumption-insight-chevron" size={18} />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-
-      {focus === 'category-trend' && (
-        <>
-          <SectionHeading
-            title={categoryTrend?.category.name ?? '分类月度趋势'}
-            detail="近 4 个月 · 点击月份查看账单"
-          />
-          <section className="card analytics-card category-trend-card" id="category-trend">
-            {!trendLoaded ? (
-              <p className="analytics-empty" aria-live="polite">正在读取分类趋势…</p>
-            ) : trendError ? (
-              <p className="analytics-empty" role="alert">
-                分类趋势暂不可用：{trendError}
-              </p>
-            ) : !categoryTrend ? (
-              <p className="analytics-empty">该分类暂无趋势数据</p>
-            ) : (
-              <div className="category-trend-points">
-                {categoryTrend.points.map((point) => {
-                  const maxAmount = Math.max(
-                    ...categoryTrend.points.map(({ amount }) => amount),
-                    1,
-                  )
-                  return (
-                    <button
-                      aria-label={`${point.month}，支出 ${formatMoney(point.amount)}，查看账单`}
-                      className="category-trend-point"
-                      key={point.month}
-                      onClick={() =>
-                        openBills({
-                          type: 'expense',
-                          categoryId: categoryTrend.category.id,
-                          startDate: `${point.month}-01`,
-                          endDate: lastDayOfMonth(point.month),
-                        })
-                      }
-                      type="button"
-                    >
-                      <strong>{formatMoney(point.amount)}</strong>
-                      <span className="category-trend-bar">
-                        <i style={{ height: `${Math.max(4, (point.amount / maxAmount) * 100)}%` }} />
-                      </span>
-                      <small>{point.month.slice(5)}</small>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        </>
-      )}
-    </>
-  )
-}
-
-const insightRuleIcons: Record<InsightRuleId, LucideIcon> = {
-  R1: ChartNoAxesCombined,
-  R2: CircleDollarSign,
-  R3: ArrowUpRight,
-  R4: CircleDollarSign,
-  R5: TrendingUp,
-  R6: Repeat2,
-  R7: CircleDollarSign,
-  R8: ArrowUpRight,
-  R9: ArrowDownRight,
-  R10: CalendarDays,
 }
 
 export function SideIncomePage({ showEmoji }: InsightsPageProps) {
@@ -851,13 +661,7 @@ export function CategoryStatisticsPage({ showEmoji }: InsightsPageProps) {
     }
   }, [categoryId, controls.range, startDate, endDate, refresh, requestKey])
 
-  const returnPathValue = controls.searchParams.get('from')
-  const returnPath =
-    returnPathValue?.startsWith('/') && !returnPathValue.startsWith('//')
-      ? returnPathValue
-      : requestedType === 'income'
-        ? '/income'
-        : '/expenses'
+  void controls.searchParams.get('from')
   const openBills = (filters: BillNavigationFilters) =>
     navigateToBills(navigate, location.pathname, location.search, filters)
   const selectCategory = (nextCategoryId: string) => {
@@ -877,25 +681,18 @@ export function CategoryStatisticsPage({ showEmoji }: InsightsPageProps) {
   return (
     <section aria-labelledby="category-statistics-title" className="insights-page">
       <header className="secondary-page-header">
-        <button
-          aria-label="返回分类统计"
-          className="back-button"
-          onClick={() =>
-            navigate(
-              returnPath,
-              sourceScrollY === undefined
-                ? undefined
-                : { state: { restoreScrollY: sourceScrollY } },
-            )
-          }
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
         <div>
-          <h1 className="page-title" id="category-statistics-title">
-            {statistics?.category.name ?? '分类统计'}
-          </h1>
+          <button
+            aria-label="返回上一页"
+            className="back-button back-title-button"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title" id="category-statistics-title">
+              {statistics?.category.name ?? '分类统计'}
+            </h1>
+          </button>
           <p className="page-subtitle">
             {statistics
               ? categoryDescription(statistics)
@@ -994,9 +791,7 @@ export function CategoryStatisticsPage({ showEmoji }: InsightsPageProps) {
             detail={`按${trendGranularityLabel(statistics.trendGranularity)}统计`}
           />
           <section className="card analytics-card">
-            {controls.range === 'day' ? (
-              <EmptyChart text="单日周期不显示趋势图，可查看本日账单明细" />
-            ) : statistics.count === 0 ? (
+            {statistics.count === 0 ? (
               <EmptyChart text="所选周期暂无该分类记录" />
             ) : (
               <CategoryStatisticsTrend
@@ -1060,19 +855,10 @@ function usePeriodControls(): PeriodControls {
   const selectRange = (value: StatisticsRange) => {
     const next = new URLSearchParams(searchParams)
     next.set('range', value)
-    if (value === 'custom') {
-      next.set('startDate', customStartDate)
-      next.set('endDate', customEndDate)
-    }
     setSearchParams(next, { replace: true })
   }
-  const applyCustomRange = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const next = new URLSearchParams(searchParams)
-    next.set('range', 'custom')
-    next.set('startDate', customStartDate)
-    next.set('endDate', customEndDate)
-    setSearchParams(next, { replace: true })
+  const applyCustomRange = (_event: FormEvent<HTMLFormElement>) => {
+    // No-op kept for interface compatibility
   }
   const start = searchParams.get('startDate')
   const end = searchParams.get('endDate')
@@ -1080,7 +866,7 @@ function usePeriodControls(): PeriodControls {
     searchParams,
     range,
     customRange:
-      range === 'custom' && start && end
+      start && end
         ? { startDate: start, endDate: end }
         : undefined,
     customStartDate,
@@ -1092,11 +878,17 @@ function usePeriodControls(): PeriodControls {
   }
 }
 
-function PeriodSelector({ controls }: { controls: PeriodControls }) {
+function PeriodSelector({
+  controls,
+  options = CALENDAR_PERIOD_OPTIONS,
+}: {
+  controls: PeriodControls
+  options?: Array<{ value: StatisticsRange; label: string }>
+}) {
   return (
     <>
       <div className="range-selector" aria-label="统计周期">
-        {periodOptions.map(({ value, label }) => (
+        {options.map(({ value, label }) => (
           <button
             aria-pressed={controls.range === value}
             className={`range-chip${controls.range === value ? ' is-active' : ''}`}
@@ -1108,31 +900,6 @@ function PeriodSelector({ controls }: { controls: PeriodControls }) {
           </button>
         ))}
       </div>
-      {controls.range === 'custom' && (
-        <form className="custom-range-form" onSubmit={controls.applyCustomRange}>
-          <label>
-            开始日期
-            <input
-              max={controls.customEndDate}
-              onChange={(event) => controls.setCustomStartDate(event.target.value)}
-              required
-              type="date"
-              value={controls.customStartDate}
-            />
-          </label>
-          <label>
-            结束日期
-            <input
-              min={controls.customStartDate}
-              onChange={(event) => controls.setCustomEndDate(event.target.value)}
-              required
-              type="date"
-              value={controls.customEndDate}
-            />
-          </label>
-          <button className="secondary-button" type="submit">应用</button>
-        </form>
-      )}
     </>
   )
 }
@@ -1142,22 +909,161 @@ function PageHeader({
   titleId = 'insights-title',
   subtitle,
   showEmoji,
+  onBack,
 }: {
   title: string
   titleId?: string
   subtitle: string
   showEmoji: boolean
+  onBack?: () => void
 }) {
   return (
     <header className="page-header">
-      <div>
+      {onBack && (
+        <button
+          className="back-button back-title-button page-header-back"
+          onClick={onBack}
+          type="button"
+          aria-label="返回"
+        >
+          <ArrowLeft aria-hidden="true" size={18} />
+        </button>
+      )}
+      <div className="page-header-title-wrap">
         <h1 className="page-title" id={titleId}>{title}</h1>
         <p className="page-subtitle">{subtitle}</p>
       </div>
-      <div className="avatar" aria-label="简账个人中心">
-        {showEmoji ? '🌿' : <ChartNoAxesCombined aria-hidden="true" />}
-      </div>
+      {!onBack && (
+        <div className="avatar" aria-label="简账个人中心">
+          {showEmoji ? '🌿' : <ChartNoAxesCombined aria-hidden="true" />}
+        </div>
+      )}
     </header>
+  )
+}
+
+function MonthlyBalanceLineCard({ data }: { data: MonthTrendPoint[] }) {
+  const width = 520
+  const height = 220
+  const paddingLeft = 48
+  const paddingRight = 16
+  const paddingTop = 20
+  const paddingBottom = 36
+
+  const plotW = width - paddingLeft - paddingRight
+  const plotH = height - paddingTop - paddingBottom
+
+  // Convert cents → yuan
+  const incomeYuan = data.map((d) => d.income / 100)
+  const expenseYuan = data.map((d) => d.expense / 100)
+  const maxYuan = Math.max(1, ...incomeYuan, ...expenseYuan)
+  // Round up to a nice multiple (yuan)
+  const niceMax = Math.ceil(maxYuan / 1000) * 1000 || 1000
+
+  const xStep = data.length > 1 ? plotW / (data.length - 1) : plotW
+  const xFor = (i: number) => paddingLeft + i * xStep
+  const yFor = (yuan: number) =>
+    paddingTop + plotH - (yuan / niceMax) * plotH
+
+  const buildPath = (yuans: number[]) =>
+    yuans
+      .map((a, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i).toFixed(1)} ${yFor(a).toFixed(1)}`)
+      .join(' ')
+
+  const incomePath = buildPath(incomeYuan)
+  const expensePath = buildPath(expenseYuan)
+
+  // Grid labels: format yuan → 千 / 万
+  const gridLines = [0, 0.5, 1]
+  const formatTick = (yuan: number) => {
+    if (yuan >= 10000) return `${(yuan / 10000).toFixed(1)}万`
+    if (yuan >= 1000) return `${(yuan / 1000).toFixed(0)}千`
+    return `${Math.round(yuan)}`
+  }
+
+  const hasData = data.some((d) => d.income > 0 || d.expense > 0)
+
+  return (
+    <section className="card monthly-balance-card" aria-label="月度收支趋势">
+      <div className="monthly-balance-header">
+        <div className="monthly-balance-title-block">
+          <h3 className="monthly-balance-title">月度收支曲线</h3>
+          <span className="monthly-balance-tag">近6个月</span>
+        </div>
+        <div className="monthly-balance-legend">
+          <span className="legend-item legend-income">
+            <i /> 收入
+          </span>
+          <span className="legend-item legend-expense">
+            <i /> 支出
+          </span>
+        </div>
+      </div>
+      {!hasData ? (
+        <div className="monthly-balance-empty">还没有足够的月度收支数据</div>
+      ) : (
+        <div className="monthly-balance-chart-wrap">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="monthly-balance-svg"
+            role="img"
+            aria-label="月度收入与支出折线图"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {/* grid */}
+            {gridLines.map((ratio, idx) => {
+              const y = paddingTop + plotH - ratio * plotH
+              const yuanValue = niceMax * ratio
+              return (
+                <g key={`grid-${idx}`}>
+                  <line
+                    x1={paddingLeft}
+                    x2={width - paddingRight}
+                    y1={y}
+                    y2={y}
+                    className="mbc-grid-line"
+                  />
+                  <text
+                    x={paddingLeft - 8}
+                    y={y + 4}
+                    textAnchor="end"
+                    className="mbc-grid-label"
+                  >
+                    {formatTick(yuanValue)}
+                  </text>
+                </g>
+              )
+            })}
+
+            {/* expense line (drawn first, behind) */}
+            <path d={expensePath} className="mbc-expense-path" fill="none" />
+            {/* income line */}
+            <path d={incomePath} className="mbc-income-path" fill="none" />
+
+            {/* dots */}
+            {data.map((_d, i) => (
+              <g key={`dots-${i}`}>
+                <circle cx={xFor(i)} cy={yFor(expenseYuan[i])} r={3.5} className="mbc-expense-dot" />
+                <circle cx={xFor(i)} cy={yFor(incomeYuan[i])} r={3.5} className="mbc-income-dot" />
+              </g>
+            ))}
+
+            {/* x labels */}
+            {data.map((d, i) => (
+              <text
+                key={`xlabel-${i}`}
+                x={xFor(i)}
+                y={height - paddingBottom + 18}
+                textAnchor="middle"
+                className="mbc-x-label"
+              >
+                {d.month.slice(5).replace('-', '')}月
+              </text>
+            ))}
+          </svg>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -1211,37 +1117,37 @@ function ExpenseTrendChart({
   onSelectCategory: (categoryId: string) => void
   onSelectPeriod: (startDate: string, endDate: string) => void
 }) {
-  const points: Array<ExpenseTrendPoint & { categoryId?: string }> =
-    range === 'day' || range === 'custom'
-      ? statistics.expenseCategories.map((category) => ({
-          label: category.name,
-          startDate: statistics.period.startDate,
-          endDate: statistics.period.endDate,
-          amount: category.amount,
-          categoryId: category.id,
-        }))
-      : range === 'week'
-        ? statistics.dailyExpenseTrend.map(({ date, amount }) => ({
-            label: weekdayLabel(date),
-            startDate: date,
-            endDate: date,
-            amount,
-          }))
-        : range === 'current-month'
-          ? statistics.tenDayExpenseTrend
-          : statistics.yearlyExpenseTrend
+  let points: Array<ExpenseTrendPoint & { categoryId?: string }>
+  if (range === '1-month') {
+    points = statistics.dailyExpenseTrend.map(({ date, amount }) => ({
+      label: weekdayLabel(date),
+      startDate: date,
+      endDate: date,
+      amount,
+    }))
+  } else if (range === '3-months' || range === '6-months') {
+    points = statistics.weeklyExpenseTrend.map((week) => ({
+      label: `${week.startDate.slice(5)}~`,
+      startDate: week.startDate,
+      endDate: week.endDate,
+      amount: week.amount,
+    }))
+  } else {
+    // 12-months, 24-months → monthly trend
+    points = statistics.monthlyTrend.map((item) => ({
+      label: item.month.slice(2),
+      startDate: item.startDate,
+      endDate: item.endDate,
+      amount: item.expense,
+    }))
+  }
 
-  const categoryRange = range === 'day' || range === 'custom'
-  if (
-    points.length === 0 ||
-    (categoryRange && points.every(({ amount }) => amount === 0))
-  ) {
+  if (points.length === 0 || points.every(({ amount }) => amount === 0)) {
     return <EmptyChart text="所选周期暂无支出记录" />
   }
 
   const maxAmount = Math.max(1, ...points.map(({ amount }) => amount))
-  const minimumWidth =
-    points.length * (range === 'day' || range === 'custom' ? 48 : 40)
+  const minimumWidth = points.length * 40
   return (
     <div className="expense-trend-scroll">
       <div
@@ -1291,10 +1197,9 @@ function weekdayLabel(date: string): string {
 }
 
 function expenseTrendTitle(range: StatisticsRange): string {
-  if (range === 'day' || range === 'custom') return '分类支出'
-  if (range === 'week') return '每周支出'
-  if (range === 'current-month') return '每月支出'
-  return '每年支出'
+  if (range === '1-month') return '每日支出'
+  if (range === '3-months' || range === '6-months') return '每周支出'
+  return '每月支出'
 }
 
 function CategoryStatisticsTrend({
@@ -1815,7 +1720,7 @@ function navigateToCategoryStatistics(
   const params = new URLSearchParams({
     categoryId,
     type,
-    range: current.get('range') ?? 'day',
+    range: current.get('range') ?? '1-month',
   })
   for (const key of ['startDate', 'endDate']) {
     const value = current.get(key)
@@ -1828,24 +1733,20 @@ function navigateToCategoryStatistics(
 }
 
 function parseRange(value: string | null): StatisticsRange {
-  const legacy: Record<string, StatisticsRange> = {
-    'previous-month': 'current-month',
-    '3-months': 'year',
-    '6-months': 'year',
-    '12-months': 'year',
-    上月: 'current-month',
-    '3个月': 'year',
-    '6个月': 'year',
-    '12个月': 'year',
-  }
-  if (value && value in legacy) return legacy[value]
-  return periodOptions.some(({ value: option }) => option === value)
-    ? (value as StatisticsRange)
-    : 'day'
+  const valid: StatisticsRange[] = [
+    'day', 'week', 'month', 'year', 'custom',
+    '1-month', '3-months', '6-months', '12-months', '24-months',
+  ]
+  if (value && valid.includes(value as StatisticsRange)) return value as StatisticsRange
+  return 'month'
 }
 
 function periodLabel(range: StatisticsRange): string {
-  return periodOptions.find((option) => option.value === range)?.label ?? '本月'
+  return (
+    CALENDAR_PERIOD_OPTIONS.find((o) => o.value === range)?.label ??
+    INSIGHT_PERIOD_OPTIONS.find((o) => o.value === range)?.label ??
+    '本月'
+  )
 }
 
 function trendGranularityLabel(
@@ -1887,12 +1788,6 @@ function formatCategoryMoney(
   return `${type === 'income' ? '+' : '-'}${formatMoney(amount)}`
 }
 
-function lastDayOfMonth(month: string): string {
-  const [year, monthNumber] = month.split('-').map(Number)
-  const date = new Date(year, monthNumber, 0)
-  return `${month}-${String(date.getDate()).padStart(2, '0')}`
-}
-
 function formatSignedMoney(cents: number): string {
   const sign = cents >= 0 ? '+' : '-'
   return `${sign}${formatMoney(Math.abs(cents))}`
@@ -1929,3 +1824,732 @@ function sourceColorClass(sourceId: string): string {
   return 'source-other'
 }
 
+export function IncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
+  const navigate = useNavigate()
+  const [statistics, setStatistics] = useState<OverviewStatistics>()
+  const [loadError, setLoadError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    getOverviewStatistics('1-month')
+      .then((result) => {
+        if (active) {
+          setStatistics(result)
+          setLoadError('')
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setStatistics(undefined)
+          setLoadError(cause instanceof Error ? cause.message : '收入统计读取失败')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [refresh])
+
+  const totalIncome = statistics?.income ?? 0
+  const highestMonth = statistics?.highestIncomeMonth
+
+  // Build 4 fixed channel groups by aggregating incomeCategories via incomeGroup
+  const INCOME_GROUPS: Array<{
+    key: 'basic' | 'wechat' | 'zhihu' | 'other'
+    name: string
+    icon: string
+    color: string
+  }> = [
+    { key: 'basic', name: '基础收入', icon: '💼', color: '#10b981' },
+    { key: 'wechat', name: '公众号', icon: '📣', color: '#15803D' },
+    { key: 'zhihu', name: '知乎平台', icon: '✒️', color: '#2563EB' },
+    { key: 'other', name: '其他收入', icon: '👜', color: '#6B7280' },
+  ]
+
+  const groupTotals = new Map<string, number>()
+  if (statistics) {
+    const groupById = new Map<string, string>()
+    for (const cat of statistics.incomeCategoryOptions) {
+      if (cat.incomeGroup) groupById.set(cat.id, cat.incomeGroup)
+    }
+    for (const c of statistics.incomeCategories) {
+      const g = groupById.get(c.id) ?? 'other'
+      groupTotals.set(g, (groupTotals.get(g) ?? 0) + c.amount)
+    }
+  }
+
+  const channelGroups = INCOME_GROUPS.map((g) => ({
+    ...g,
+    amount: groupTotals.get(g.key) ?? 0,
+  }))
+
+  const donutTotal = Math.max(1, channelGroups.reduce((s, g) => s + g.amount, 0))
+
+  const donutData = channelGroups.map((g) => ({
+    label: g.name,
+    value: g.amount,
+    icon: g.icon,
+    color: g.color,
+  }))
+
+  return (
+    <section className="insights-page insights-container">
+      <PageHeader
+        title="收入分析"
+        subtitle="本月总收入"
+        showEmoji={showEmoji}
+        onBack={() => navigate(-1)}
+      />
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => setRefresh((v) => v + 1)} />
+      ) : !statistics ? (
+        <div className="card insights-loading" aria-live="polite">正在整理收入…</div>
+      ) : (
+        <>
+          {/* 本月收入总额 */}
+          <section className="card income-total-card">
+            <span className="supporting-text">本月收入总额</span>
+            <strong className="income-total-amount">{formatMoney(totalIncome)}</strong>
+            {highestMonth && statistics && (
+              <span className="income-total-sub">
+                最高月份：{highestMonth.month.slice(5)}月 · 年度累计 {formatMoney(statistics.yearToDateIncome)}
+              </span>
+            )}
+          </section>
+
+          {/* 收入渠道占比 */}
+          <section className="card income-chart-card">
+            <h3 className="income-chart-title">收入渠道占比</h3>
+            <div className="income-donut-wrap">
+              <IncomeDonutChart
+                data={donutData}
+                centerLabel="本月收入"
+                centerValue={formatMoney(totalIncome)}
+              />
+              <ul className="income-donut-legend">
+                {channelGroups.map((g) => (
+                  <li key={g.key} className="income-donut-legend-item">
+                    <span className="legend-dot" style={{ background: g.color }} />
+                    <span className="legend-text">
+                      {showEmoji ? `${g.icon} ` : ''}
+                      {g.name}
+                    </span>
+                    <span className="legend-share">
+                      {g.amount > 0
+                        ? `${((g.amount / donutTotal) * 100).toFixed(1)}%`
+                        : '0%'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          {/* 收入渠道统计 */}
+          <section className="card income-source-card">
+            <h3 className="income-chart-title">收入渠道统计</h3>
+            <ul className="income-source-list">
+              {channelGroups.map((g) => (
+                <li key={g.key} className="income-source-item">
+                  <span
+                    className="income-source-icon"
+                    style={{ background: `${g.color}20` }}
+                  >
+                    {showEmoji ? g.icon : '💰'}
+                  </span>
+                  <span className="income-source-name">{g.name}</span>
+                  <span className="income-source-amount">{formatMoney(g.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </section>
+  )
+}
+
+const DONUT_COLORS = [
+  '#10b981',
+  '#3b82f6',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ec4899',
+  '#14b8a6',
+  '#f97316',
+  '#6366f1',
+]
+
+function IncomeDonutChart({
+  data,
+  centerLabel,
+  centerValue,
+}: {
+  data: Array<{ label: string; value: number; icon?: string; color?: string }>
+  centerLabel: string
+  centerValue: string
+}) {
+  const size = 160
+  const strokeWidth = 22
+  const radius = (size - strokeWidth) / 2
+  const circumference = 2 * Math.PI * radius
+
+  const total = Math.max(1, data.reduce((s, d) => s + d.value, 0))
+  let cumulative = 0
+
+  return (
+    <div className="income-donut">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="donut-svg">
+        {data.map((d, i) => {
+          const share = d.value / total
+          const dashArray = `${share * circumference} ${circumference}`
+          const dashOffset = -cumulative
+          cumulative += share * circumference
+          return (
+            <circle
+              key={d.label}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              fill="none"
+              stroke={d.color ?? DONUT_COLORS[i % DONUT_COLORS.length]}
+              strokeWidth={strokeWidth}
+              strokeDasharray={dashArray}
+              strokeDashoffset={dashOffset}
+              strokeLinecap="butt"
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          )
+        })}
+        <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className="donut-center-value">
+          {centerValue}
+        </text>
+        <text x={size / 2} y={size / 2 + 14} textAnchor="middle" className="donut-center-label">
+          {centerLabel}
+        </text>
+      </svg>
+    </div>
+  )
+}
+
+export function ExpenseAnalysisPage({ showEmoji }: InsightsPageProps) {
+  const navigate = useNavigate()
+  const [statistics, setStatistics] = useState<OverviewStatistics>()
+  const [loadError, setLoadError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    getOverviewStatistics('1-month')
+      .then((result) => {
+        if (active) {
+          setStatistics(result)
+          setLoadError('')
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setStatistics(undefined)
+          setLoadError(cause instanceof Error ? cause.message : '支出统计读取失败')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [refresh])
+
+  const expense = statistics?.expense ?? 0
+  const expenseCount = statistics?.expenseCount ?? 0
+  const avgDaily = statistics?.averageDailyExpense ?? 0
+  const highestAmount = statistics?.highestExpense?.amount ?? 0
+  const topCategories = [...(statistics?.expenseCategories ?? [])]
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 6)
+  const maxCatAmount = Math.max(1, ...topCategories.map((c) => c.amount))
+  const dailyPoints = statistics?.dailyExpenseTrend ?? []
+
+  return (
+    <section className="insights-page insights-container">
+      <PageHeader
+        title="支出分析"
+        subtitle="本月总支出"
+        showEmoji={showEmoji}
+        onBack={() => navigate(-1)}
+      />
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => setRefresh((v) => v + 1)} />
+      ) : !statistics ? (
+        <div className="card insights-loading" aria-live="polite">正在整理支出…</div>
+      ) : (
+        <>
+          {/* 本月支出总额 */}
+          <section className="card expense-total-card">
+            <div className="expense-total-left">
+              <span className="supporting-text">本月支出</span>
+              <strong className="expense-total-amount">{formatMoney(expense)}</strong>
+              <span className="expense-total-sub">笔数 {expenseCount}</span>
+            </div>
+            <div className="expense-total-right">
+              <span className="supporting-text">日均</span>
+              <strong className="expense-total-sub-strong">{formatMoney(avgDaily)}</strong>
+              <span className="expense-total-sub">
+                单笔最高 {highestAmount > 0 ? formatMoney(highestAmount) : '暂无数据'}
+              </span>
+            </div>
+          </section>
+
+          {/* 分类金额排名 */}
+          <section className="card expense-rank-card">
+            <h3 className="income-chart-title">分类金额排名</h3>
+            {topCategories.length === 0 ? (
+              <p className="analytics-empty">暂无支出分类数据</p>
+            ) : (
+              <ul className="expense-rank-list">
+                {topCategories.map((c) => (
+                  <li key={c.id} className="expense-rank-item">
+                    <span className="expense-rank-icon">
+                      {showEmoji && c.icon ? c.icon : '💰'}
+                    </span>
+                    <div className="expense-rank-bar-wrap">
+                      <div
+                        className="expense-rank-bar"
+                        style={{ width: `${Math.max(4, (c.amount / maxCatAmount) * 100)}%` }}
+                      />
+                    </div>
+                    <span className="expense-rank-name">{c.name}</span>
+                    <span className="expense-rank-amount">{formatMoney(c.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 每日支出趋势 */}
+          <section className="card expense-daily-card">
+            <h3 className="income-chart-title">每日支出趋势</h3>
+            {dailyPoints.length === 0 ? (
+              <p className="analytics-empty">暂无每日支出数据</p>
+            ) : (
+              <DailyExpenseBarChart data={dailyPoints} />
+            )}
+          </section>
+        </>
+      )}
+    </section>
+  )
+}
+
+function DailyExpenseBarChart({
+  data,
+}: {
+  data: Array<{ date: string; amount: number }>
+}) {
+  const width = 480
+  const height = 160
+  const paddingLeft = 36
+  const paddingRight = 12
+  const paddingTop = 12
+  const paddingBottom = 28
+
+  const plotW = width - paddingLeft - paddingRight
+  const plotH = height - paddingTop - paddingBottom
+
+  const amounts = data.map((d) => d.amount)
+  const maxAmount = Math.max(1, ...amounts)
+  const niceMax = Math.ceil(maxAmount / 500) * 500 || 500
+
+  const barGap = 3
+  const barWidth = data.length > 0 ? Math.max(4, (plotW - (data.length - 1) * barGap) / data.length) : 16
+
+  const formatTick = (v: number) => {
+    if (v >= 1000) return `${(v / 1000).toFixed(0)}k`
+    return `${Math.round(v)}`
+  }
+
+  // Show every Nth x label when too many
+  const labelStep = data.length > 15 ? 3 : data.length > 10 ? 2 : 1
+
+  return (
+    <div className="expense-daily-wrap">
+      <svg viewBox={`0 0 ${width} ${height}`} className="expense-daily-svg" preserveAspectRatio="xMidYMid meet">
+        {/* Grid lines + y labels (3) */}
+        {[0, 0.5, 1].map((ratio, idx) => {
+          const y = paddingTop + plotH - ratio * plotH
+          const amount = niceMax * ratio
+          return (
+            <g key={`g-${idx}`}>
+              <line
+                x1={paddingLeft}
+                x2={width - paddingRight}
+                y1={y}
+                y2={y}
+                stroke="var(--border-color, #e5e7eb)"
+                strokeWidth={1}
+                strokeDasharray="3 3"
+              />
+              <text
+                x={paddingLeft - 6}
+                y={y + 4}
+                textAnchor="end"
+                className="mbc-grid-label"
+              >
+                {formatTick(amount)}
+              </text>
+            </g>
+          )
+        })}
+
+        {/* Bars */}
+        {data.map((d, i) => {
+          const barHeight = (d.amount / niceMax) * plotH
+          const x = paddingLeft + i * (barWidth + barGap)
+          const y = paddingTop + plotH - barHeight
+          return (
+            <rect
+              key={d.date}
+              x={x}
+              y={y}
+              width={barWidth}
+              height={Math.max(1, barHeight)}
+              className="expense-daily-bar"
+              rx={2}
+            />
+          )
+        })}
+
+        {/* X labels */}
+        {data.map((d, i) => {
+          if (i % labelStep !== 0 && i !== data.length - 1) return null
+          const x = paddingLeft + i * (barWidth + barGap) + barWidth / 2
+          return (
+            <text
+              key={`xl-${d.date}`}
+              x={x}
+              y={height - paddingBottom + 16}
+              textAnchor="middle"
+              className="mbc-x-label"
+            >
+              {d.date.slice(5)}
+            </text>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
+
+const SIDE_INCOME_CHANNELS = [
+  { group: 'wechat' as const, name: '公众号', color: '#15803D' },
+  { group: 'zhihu' as const, name: '知乎平台', color: '#2563EB' },
+  { group: 'other' as const, name: '其他收入', color: '#6B7280' },
+] as const
+
+type SideIncomeGroup = 'wechat' | 'zhihu' | 'other'
+
+// sourceId → incomeGroup mapping (loose-match for legacy IDs)
+function mapSourceToSideGroup(id: string): SideIncomeGroup {
+  const lower = id.toLowerCase()
+  if (lower.includes('zhihu')) return 'zhihu'
+  if (lower.includes('wechat') || lower.includes('gongzhong')) return 'wechat'
+  return 'other'
+}
+
+export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
+  const navigate = useNavigate()
+  // 本月数据（日历周期 'month'）— 用于卡片 + 收入结构
+  const [monthStats, setMonthStats] = useState<SideIncomeStatistics>()
+  // 6个月数据（滚动周期 '6-months'）— 用于趋势图
+  const [trendStats, setTrendStats] = useState<SideIncomeStatistics>()
+  const [targetProgress, setTargetProgress] = useState<IncomeTargetProgress>()
+  const [loadError, setLoadError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      getSideIncomeStatistics('month'),
+      getSideIncomeStatistics('6-months'),
+      getIncomeTargetProgress(getCurrentLocalMonth(), 'side'),
+    ])
+      .then(([monthData, trendData, progress]) => {
+        if (active) {
+          setMonthStats(monthData)
+          setTrendStats(trendData)
+          setTargetProgress(progress)
+          setLoadError('')
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setLoadError(cause instanceof Error ? cause.message : '副业统计读取失败')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [refresh])
+
+  // ===== 本月 incomeGroups → 提取副业三渠道 =====
+  const monthIncomeGroups = monthStats?.incomeGroups ?? []
+  // 副业三渠道 = wechat + zhihu + other
+  const totalSideIncome = monthIncomeGroups
+    .filter((g) => SIDE_INCOME_CHANNELS.some((c) => c.group === g.id))
+    .reduce((s, g) => s + g.amount, 0)
+
+  const channelAmounts = SIDE_INCOME_CHANNELS.map((ch) => {
+    const g = monthIncomeGroups.find((g) => g.id === ch.group)
+    return { ...ch, amount: g?.amount ?? 0 }
+  })
+
+  // ===== 6个月 monthlyTrend → 按 incomeGroup 聚合 =====
+  const rawMonthlyTrend = trendStats?.monthlyTrend ?? []
+  const trendByGroup = rawMonthlyTrend.map((m) => {
+    const byGroup: Record<SideIncomeGroup, number> = { wechat: 0, zhihu: 0, other: 0 }
+    for (const [sid, amt] of Object.entries(m.sources)) {
+      byGroup[mapSourceToSideGroup(sid)] += amt
+    }
+    return { month: m.month, ...byGroup }
+  })
+
+  // ===== 计算本月 vs 上月 副业收入变化率（严格按 incomeGroup）=====
+  let monthChangeRate: number | undefined
+  if (trendByGroup.length >= 2) {
+    const thisMonth = trendByGroup[trendByGroup.length - 1]
+    const lastMonth = trendByGroup[trendByGroup.length - 2]
+    const thisTotal = thisMonth.wechat + thisMonth.zhihu + thisMonth.other
+    const lastTotal = lastMonth.wechat + lastMonth.zhihu + lastMonth.other
+    if (lastTotal > 0) {
+      monthChangeRate = (thisTotal - lastTotal) / lastTotal
+    } else if (thisTotal > 0) {
+      monthChangeRate = 1 // 上月为0，本月有收入 → +100%
+    }
+  }
+
+  // ===== 月度目标 =====
+  const targetAmount = targetProgress?.targetAmount ?? 0
+  const targetRate = targetProgress?.completionRate ?? 0
+
+  return (
+    <section className="insights-page insights-container">
+      <PageHeader
+        title="副业收入分析"
+        subtitle="按交易日月份统计"
+        showEmoji={showEmoji}
+        onBack={() => navigate(-1)}
+      />
+      {loadError ? (
+        <LoadError message={loadError} onRetry={() => setRefresh((v) => v + 1)} />
+      ) : !monthStats || !trendStats ? (
+        <div className="card insights-loading" aria-live="polite">正在整理副业收入…</div>
+      ) : (
+        <>
+          {/* 本月副业收入：公众号 + 知乎 + 其他 三项之和 */}
+          <section className="card side-total-card">
+            <span className="supporting-text">本月副业收入</span>
+            <strong className="side-total-amount">{formatMoney(totalSideIncome)}</strong>
+            <div className="side-source-row">
+              {channelAmounts.map((c) => (
+                <span key={c.group} className="side-source-chip">
+                  {c.name} {formatMoney(c.amount)}
+                </span>
+              ))}
+            </div>
+            {monthChangeRate != null && (
+              <span className={`side-change ${monthChangeRate >= 0 ? 'is-up' : 'is-down'}`}>
+                较上月 {monthChangeRate >= 0 ? '+' : ''}
+                {(monthChangeRate * 100).toFixed(1)}%
+              </span>
+            )}
+          </section>
+
+          {/* 三渠道收入趋势（近6个月） */}
+          <section className="card side-trend-card">
+            <div className="side-trend-header">
+              <h3 className="income-chart-title">三渠道收入趋势</h3>
+              <span className="side-trend-range">近6个月</span>
+            </div>
+            <SideTrendLineChart3
+              data={trendByGroup}
+              channels={SIDE_INCOME_CHANNELS}
+            />
+          </section>
+
+          {/* 收入结构 — 三个渠道 */}
+          <section className="card side-structure-card">
+            <h3 className="income-chart-title">收入结构</h3>
+            {channelAmounts.every((c) => c.amount === 0) ? (
+              <p className="analytics-empty">暂无收入结构数据</p>
+            ) : (
+              <div className="income-donut-wrap">
+                <IncomeDonutChart
+                  data={channelAmounts.map((c) => ({
+                    label: c.name,
+                    value: c.amount,
+                    icon: undefined,
+                    color: c.color,
+                  }))}
+                  centerLabel="本月副业"
+                  centerValue={formatMoney(totalSideIncome)}
+                />
+                <ul className="income-donut-legend">
+                  {channelAmounts.map((c) => (
+                    <li key={c.group} className="income-donut-legend-item">
+                      <span className="legend-dot" style={{ background: c.color }} />
+                      <span className="legend-text">{c.name}</span>
+                      <span className="legend-share">
+                        {totalSideIncome > 0
+                          ? `${((c.amount / totalSideIncome) * 100).toFixed(0)}%`
+                          : '0%'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          {/* 月度目标 */}
+          {targetAmount > 0 && (
+            <section className="card side-target-card">
+              <div className="side-target-row">
+                <span className="side-target-label">月度目标 {formatMoney(targetAmount)}</span>
+                <span className="side-target-rate">{(targetRate * 100).toFixed(0)}%</span>
+              </div>
+              <div className="side-target-bar-wrap">
+                <div
+                  className="side-target-bar"
+                  style={{ width: `${Math.min(100, (targetRate ?? 0) * 100)}%` }}
+                />
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function SideTrendLineChart3({
+  data,
+  channels,
+}: {
+  data: Array<{ month: string; wechat: number; zhihu: number; other: number }>
+  channels: ReadonlyArray<{ group: 'wechat' | 'zhihu' | 'other'; name: string; color: string }>
+}) {
+  const width = 480
+  const height = 180
+  const paddingLeft = 40
+  const paddingRight = 16
+  const paddingTop = 20
+  const paddingBottom = 28
+  const plotW = width - paddingLeft - paddingRight
+  const plotH = height - paddingTop - paddingBottom
+
+  // Build per-channel point arrays (yuan)
+  const channelPoints = channels.map((ch) => ({
+    ...ch,
+    points: data.map((d) => d[ch.group] / 100),
+  }))
+
+  const allValues = channelPoints.flatMap((c) => c.points)
+  const maxVal = Math.max(1, ...allValues)
+  const niceMax = Math.ceil(maxVal / 500) * 500 || 500
+
+  const xStep = data.length > 1 ? plotW / (data.length - 1) : plotW / 2
+
+  const toXY = (i: number, v: number) => ({
+    x: paddingLeft + i * xStep,
+    y: paddingTop + plotH - (v / niceMax) * plotH,
+  })
+
+  const buildPath = (values: number[]) =>
+    values
+      .map((v, i) => {
+        const { x, y } = toXY(i, v)
+        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
+      })
+      .join(' ')
+
+  const formatTick = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${Math.round(v)}`)
+
+  // Linestyles: 0=solid, 1=dashed, 2=dotted
+  const dashArrays = ['', '6 4', '2 3']
+
+  return (
+    <div className="side-trend-wrap">
+      {/* Legend */}
+      <div className="side-trend-legend">
+        {channelPoints.map((ch, idx) => (
+          <span key={ch.group} className="side-trend-legend-item">
+            <span
+              className={`side-trend-line-${idx === 0 ? 'solid' : idx === 1 ? 'dash' : 'dot'}`}
+              style={{ background: ch.color, color: ch.color }}
+            />
+            {ch.name}
+          </span>
+        ))}
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="side-trend-svg" preserveAspectRatio="xMidYMid meet">
+        {/* Grid */}
+        {[0, 0.5, 1].map((ratio, idx) => {
+          const y = paddingTop + plotH - ratio * plotH
+          return (
+            <g key={`g-${idx}`}>
+              <line
+                x1={paddingLeft}
+                x2={width - paddingRight}
+                y1={y}
+                y2={y}
+                stroke="var(--border-color, #e5e7eb)"
+                strokeWidth={1}
+                strokeDasharray="3 3"
+              />
+              <text x={paddingLeft - 6} y={y + 4} textAnchor="end" className="mbc-grid-label">
+                {formatTick(niceMax * ratio)}
+              </text>
+            </g>
+          )
+        })}
+
+        {/* Channel lines */}
+        {channelPoints.map((ch, ci) =>
+          ch.points.some((v) => v > 0) ? (
+            <g key={ch.group}>
+              <path
+                d={buildPath(ch.points)}
+                fill="none"
+                stroke={ch.color}
+                strokeWidth={2.5}
+                strokeDasharray={dashArrays[ci] || ''}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {ch.points.map((v, i) => {
+                if (v <= 0) return null
+                const { x, y } = toXY(i, v)
+                return <circle key={`${ch.group}-${i}`} cx={x} cy={y} r={3} fill={ch.color} />
+              })}
+            </g>
+          ) : null,
+        )}
+
+        {/* X labels */}
+        {data.map((d, i) => {
+          if (i % 2 !== 0 && i !== data.length - 1) return null
+          const { x } = toXY(i, 0)
+          return (
+            <text
+              key={`xl-${d.month}`}
+              x={x}
+              y={height - paddingBottom + 16}
+              textAnchor="middle"
+              className="mbc-x-label"
+            >
+              {d.month.slice(5)}月
+            </text>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}

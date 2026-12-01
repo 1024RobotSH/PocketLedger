@@ -1,4 +1,4 @@
-import 'fake-indexeddb/auto'
+﻿import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Transaction } from '../../database/types'
 import { PocketLedgerDatabase } from '../../database/db'
@@ -67,7 +67,7 @@ describe('insightService', () => {
       text: '本月支出较上月增加20.0%，建议关注消费变化。',
       target: {
         path: '/expenses',
-        query: { range: 'current-month' },
+        query: { range: '6-months' },
       },
     })
     expect(initial.items[1].target.query).toMatchObject({
@@ -238,7 +238,7 @@ describe('insightService', () => {
       target: {
         path: '/insights',
         query: {
-          range: 'year',
+          range: '12-months',
           focus: 'category-trend',
           categoryId: 'expense-food',
         },

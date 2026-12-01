@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   Category,
   Transaction,
   TransactionType,
@@ -202,7 +202,7 @@ export async function getConsumptionInsights(
         text: `本月支出较上月${change > 0 ? '增加' : '减少'}${formatPercent(Math.abs(change))}%，建议关注消费变化。`,
         target: {
           path: '/expenses',
-          query: { range: 'current-month' },
+          query: { range: '6-months' },
         },
       })
     }
@@ -260,7 +260,7 @@ export async function getConsumptionInsights(
         text: `本月总收入较上月${change > 0 ? '增加' : '减少'}${formatPercent(Math.abs(change))}%。`,
         target: {
           path: '/income',
-          query: { range: 'current-month' },
+          query: { range: '6-months' },
         },
       })
 
@@ -341,7 +341,7 @@ export async function getConsumptionInsights(
         entityIcon: source?.icon,
         target: {
           path: '/income',
-          query: { range: 'current-month', sourceId },
+          query: { range: '6-months', sourceId },
         },
       })
     }
@@ -375,7 +375,7 @@ export async function getConsumptionInsights(
         target: {
           path: '/insights',
           query: {
-            range: 'year',
+            range: '12-months',
             focus: 'category-trend',
             categoryId,
           },

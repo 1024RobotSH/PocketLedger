@@ -89,16 +89,16 @@ function RecycleBinPage({ showEmoji, onToast }: RecycleBinPageProps) {
   return (
     <section aria-labelledby="recycle-bin-title">
       <header className="secondary-page-header">
-        <button
-          aria-label="返回我的"
-          className="back-button"
-          onClick={() => navigate('/profile')}
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
         <div>
-          <h1 className="page-title" id="recycle-bin-title">回收站</h1>
+          <button
+            aria-label="返回上一页"
+            className="back-button back-title-button"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title" id="recycle-bin-title">回收站</h1>
+          </button>
           <p className="page-subtitle">
             {items ? `${items.length} 笔已删除账单` : '管理已删除的账单'}
           </p>

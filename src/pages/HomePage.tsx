@@ -27,13 +27,11 @@ function HomePage({
   const [recordPanelOpen, setRecordPanelOpen] = useState(false)
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [month] = useState(getCurrentLocalMonth)
-  const [dateSubtitle] = useState(() =>
-    new Intl.DateTimeFormat('zh-CN', {
-      month: 'long',
-      day: 'numeric',
-      weekday: 'long',
-    }).format(new Date()),
-  )
+  const [dateTitle] = useState(() => {
+    const now = new Date()
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+    return `${now.getMonth() + 1}月${now.getDate()}日 周${weekdays[now.getDay()]}`
+  })
 
   useEffect(() => {
     let active = true
@@ -60,14 +58,12 @@ function HomePage({
     }
   }, [month, refreshVersion])
 
-  const monthTitle = `${Number(month.slice(5))}月`
-
   return (
     <section aria-labelledby="home-title">
       <header className="page-header">
         <div>
-          <h1 className="page-title">{monthTitle}</h1>
-          <p className="page-subtitle">{dateSubtitle}</p>
+          <h1 className="page-title">{dateTitle}</h1>
+          <p className="page-subtitle">简单记账，清晰生活</p>
         </div>
         <div className="avatar" aria-label="简账个人中心">
           {showEmoji ? <span aria-hidden="true">🌿</span> : <Sprout aria-hidden="true" />}

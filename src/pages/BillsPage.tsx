@@ -6,7 +6,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Category, IncomeSource } from '../database/types'
 import BillEditDialog from '../components/BillEditDialog'
 import {
@@ -48,7 +48,6 @@ const defaultOptions: BillFilterOptions = {
 }
 function BillsPage({ showEmoji, onToast }: BillsPageProps) {
   const navigate = useNavigate()
-  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [filterOptions, setFilterOptions] =
     useState<BillFilterOptions>(defaultOptions)
@@ -71,15 +70,7 @@ function BillsPage({ showEmoji, onToast }: BillsPageProps) {
   const pageData = currentRequest?.page
   const loadError =
     parsedFilters.error ?? currentRequest?.error ?? optionsError
-  const from = getReturnPath(params.get('from'))
-  const routeState =
-    typeof location.state === 'object' && location.state !== null
-      ? (location.state as { sourceScrollY?: unknown })
-      : undefined
-  const sourceScrollY =
-    typeof routeState?.sourceScrollY === 'number'
-      ? routeState.sourceScrollY
-      : undefined
+  void getReturnPath(params.get('from'))
   const transactionId = params.get('transactionId')
   const queryEditingItem = transactionId
     ? pageData?.items.find(
@@ -192,23 +183,16 @@ function BillsPage({ showEmoji, onToast }: BillsPageProps) {
   return (
     <section aria-labelledby="bills-title">
       <header className="secondary-page-header">
-        <button
-          aria-label="返回来源页面"
-          className="back-button"
-          onClick={() =>
-            navigate(
-              from,
-              sourceScrollY === undefined
-                ? undefined
-                : { state: { restoreScrollY: sourceScrollY } },
-            )
-          }
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
         <div>
-          <h1 className="page-title" id="bills-title">账单</h1>
+          <button
+            aria-label="返回上一页"
+            className="back-button back-title-button"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title" id="bills-title">账单</h1>
+          </button>
           <p className="page-subtitle">
             {pageData ? `共 ${pageData.total} 笔记录` : '筛选与管理你的账单'}
           </p>

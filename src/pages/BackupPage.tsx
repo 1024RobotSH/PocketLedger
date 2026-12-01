@@ -145,16 +145,16 @@ function BackupPage() {
   return (
     <section aria-labelledby="backup-title">
       <header className="backup-header">
-        <button
-          aria-label="返回我的"
-          className="back-button"
-          onClick={() => navigate('/profile')}
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
         <div>
-          <h1 className="page-title" id="backup-title">数据备份</h1>
+          <button
+            aria-label="返回上一页"
+            className="back-button back-title-button"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title" id="backup-title">数据备份</h1>
+          </button>
           <p className="page-subtitle">保存或迁移你的本地账本</p>
         </div>
       </header>

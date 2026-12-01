@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import './InsightsRulesPage.css'
 
 interface RuleMeta {
@@ -98,14 +98,21 @@ const rules: ReadonlyArray<RuleMeta> = [
 ]
 
 export default function InsightsRulesPage() {
+  const navigate = useNavigate()
   return (
     <div className="page insights-rules-page">
       <header className="page-header">
-        <Link to="/" className="page-header-back" aria-label="返回首页">
-          <ArrowLeft aria-hidden="true" />
-        </Link>
-        <h1 className="page-header-title">消费洞察规则</h1>
-        <div className="page-header-spacer" />
+        <div>
+          <button
+            className="back-button back-title-button"
+            aria-label="返回上一页"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft aria-hidden="true" />
+            <h1 className="page-header-title">消费洞察规则</h1>
+          </button>
+        </div>
       </header>
 
       <section className="rules-intro">

@@ -321,16 +321,16 @@ export function CategoryManagementPage({
   return (
     <section className="management-page" aria-labelledby="category-management-title">
       <header className="secondary-page-header">
-        <button
-          aria-label="返回我的"
-          className="back-button"
-          onClick={() => navigate('/profile')}
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
         <div>
-          <h1 className="page-title" id="category-management-title">分类管理</h1>
+          <button
+            aria-label="返回上一页"
+            className="back-button back-title-button"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title" id="category-management-title">分类管理</h1>
+          </button>
           <p className="page-subtitle">维护支出和收入分类</p>
         </div>
       </header>

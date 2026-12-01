@@ -129,16 +129,16 @@ export function IncomeSourceManagementPage({
   return (
     <section className="management-page" aria-labelledby="source-management-title">
       <header className="secondary-page-header">
-        <button
-          aria-label="返回我的"
-          className="back-button"
-          onClick={() => navigate('/profile')}
-          type="button"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-        </button>
         <div>
-          <h1 className="page-title" id="source-management-title">收入渠道管理</h1>
+          <button
+            aria-label="返回上一页"
+            className="back-button back-title-button"
+            onClick={() => navigate(-1)}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title" id="source-management-title">收入渠道管理</h1>
+          </button>
           <p className="page-subtitle">管理副业及其他收入来源</p>
         </div>
       </header>

@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   Category,
   IncomeCategoryGroup,
   IncomeSource,
@@ -15,9 +15,14 @@ import { getCurrentLocalDate } from './transactionService'
 export type StatisticsRange =
   | 'day'
   | 'week'
-  | 'current-month'
+  | 'month'
   | 'year'
   | 'custom'
+  | '1-month'
+  | '3-months'
+  | '6-months'
+  | '12-months'
+  | '24-months'
 
 export interface StatisticsPeriod {
   startDate: string
@@ -189,77 +194,86 @@ export function resolveStatisticsPeriod(
   now = new Date(),
 ): StatisticsPeriod {
   const today = getCurrentLocalDate(now)
-  const currentMonth = today.slice(0, 7)
   let startDate: string
   let endDate: string
   let comparisonStartDate: string
   let comparisonEndDate: string
 
+  // Calendar-aligned ranges
   if (range === 'day') {
     startDate = today
     endDate = today
-    comparisonStartDate = addDays(today, -1)
-    comparisonEndDate = comparisonStartDate
+    comparisonEndDate = addDays(today, -1)
+    comparisonStartDate = comparisonEndDate
   } else if (range === 'week') {
-    startDate = startOfIsoWeek(today)
-    endDate = addDays(startDate, 6)
-    comparisonEndDate = addDays(startDate, -1)
+    const dayIndex = now.getDay()
+    const offsetToMonday = (dayIndex + 6) % 7
+    const monday = addDays(today, -offsetToMonday)
+    startDate = monday
+    endDate = addDays(monday, 6)
+    comparisonEndDate = addDays(monday, -1)
     comparisonStartDate = addDays(comparisonEndDate, -6)
-  } else if (range === 'current-month') {
-    startDate = `${currentMonth}-01`
-    endDate = lastDayOfMonth(currentMonth)
-    const previousMonth = addMonths(currentMonth, -1)
-    comparisonStartDate = `${previousMonth}-01`
-    comparisonEndDate = lastDayOfMonth(previousMonth)
+  } else if (range === 'month') {
+    const [year, month] = today.split('-').map(Number)
+    const firstDay = `${year}-${String(month).padStart(2, '0')}-01`
+    const lastDay = lastDayOfMonth(`${year}-${String(month).padStart(2, '0')}`)
+    startDate = firstDay
+    endDate = lastDay
+    // Previous month comparison
+    const prevMonthDate = new Date(year, month - 2, 1)
+    const prevMonth = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`
+    comparisonStartDate = `${prevMonth}-01`
+    comparisonEndDate = lastDayOfMonth(prevMonth)
   } else if (range === 'year') {
-    const year = Number(today.slice(0, 4))
+    const year = today.slice(0, 4)
     startDate = `${year}-01-01`
-    endDate = today
-    comparisonStartDate = `${year - 1}-01-01`
-    comparisonEndDate = clampDateToYear(today, year - 1)
-  } else {
-    startDate = ''
-    endDate = ''
-    comparisonStartDate = ''
-    comparisonEndDate = ''
-  }
-
-  if (range === 'custom') {
-    if (
-      !customRange ||
-      !isValidDate(customRange.startDate) ||
-      !isValidDate(customRange.endDate) ||
-      customRange.startDate > customRange.endDate
-    ) {
-      throw new RangeError('自定义统计范围必须是有效且先后顺序正确的日期')
-    }
+    endDate = `${year}-12-31`
+    comparisonStartDate = `${Number(year) - 1}-01-01`
+    comparisonEndDate = `${Number(year) - 1}-12-31`
+  } else if (range === 'custom' && customRange) {
     startDate = customRange.startDate
     endDate = customRange.endDate
     const days = daysBetween(startDate, endDate) + 1
     comparisonEndDate = addDays(startDate, -1)
-    comparisonStartDate = addDays(startDate, -days)
+    comparisonStartDate = addDays(comparisonEndDate, -days + 1)
+  } else {
+    // Rolling month-based ranges (for Insight page)
+    const monthCount =
+      range === '1-month' ? 1
+      : range === '3-months' ? 3
+      : range === '6-months' ? 6
+      : range === '12-months' ? 12
+      : 24 // '24-months'
+
+    endDate = today
+    startDate = addDays(today, -monthCount * 30 + 1)
+    const comparisonDays = daysBetween(startDate, endDate) + 1
+    comparisonEndDate = addDays(startDate, -1)
+    comparisonStartDate = addDays(comparisonEndDate, -comparisonDays + 1)
     return {
       startDate,
       endDate,
       comparisonStartDate,
       comparisonEndDate,
-      days,
-      comparisonDays: days,
+      days: comparisonDays,
+      comparisonDays,
     }
   }
 
+  const days = daysBetween(startDate, endDate) + 1
+  const comparisonDays = daysBetween(comparisonStartDate, comparisonEndDate) + 1
   return {
     startDate,
     endDate,
     comparisonStartDate,
     comparisonEndDate,
-    days: daysBetween(startDate, endDate) + 1,
-    comparisonDays: daysBetween(comparisonStartDate, comparisonEndDate) + 1,
+    days,
+    comparisonDays,
   }
 }
 
 export async function getOverviewStatistics(
-  range: StatisticsRange = 'current-month',
+  range: StatisticsRange = '1-month',
   customRange?: { startDate: string; endDate: string },
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
   now = new Date(),
@@ -411,9 +425,33 @@ export async function getOverviewStatistics(
   }
 }
 
+export async function getLastMonthsTrend(
+  monthCount = 6,
+  repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
+  now = new Date(),
+): Promise<MonthTrendPoint[]> {
+  const data = await loadData(repositories)
+  const today = getCurrentLocalDate(now)
+  const currentMonth = today.slice(0, 7)
+  const startMonth = addMonths(currentMonth, -(monthCount - 1))
+  const startDate = `${startMonth}-01`
+  const endDate = today
+  const ranges = getMonthRanges(startDate, endDate)
+  return ranges.map(({ month, startDate, endDate }) => {
+    const transactions = withinPeriod(data.transactions, startDate, endDate)
+    return {
+      month,
+      startDate,
+      endDate,
+      income: sum(transactions.filter((t) => t.type === 'income')),
+      expense: sum(transactions.filter((t) => t.type === 'expense')),
+    }
+  })
+}
+
 export async function getCategoryStatistics(
   categoryId: string,
-  range: StatisticsRange = 'current-month',
+  range: StatisticsRange = '1-month',
   customRange?: { startDate: string; endDate: string },
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
   now = new Date(),
@@ -492,7 +530,7 @@ export async function getCategoryStatistics(
 }
 
 export async function getSideIncomeStatistics(
-  range: StatisticsRange = 'current-month',
+  range: StatisticsRange = '1-month',
   customRange?: { startDate: string; endDate: string },
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
   now = new Date(),
@@ -775,11 +813,10 @@ function getCategoryTrendGranularity(
   range: StatisticsRange,
   days: number,
 ): CategoryStatistics['trendGranularity'] {
-  if (range === 'year') return 'month'
-  if (range === 'custom') {
-    if (days > 180) return 'month'
-    if (days > 31) return 'week'
-  }
+  if (range === '12-months' || range === '24-months') return 'month'
+  if (range === '6-months') return 'week'
+  if (days > 180) return 'month'
+  if (days > 31) return 'week'
   return 'day'
 }
 
@@ -1186,31 +1223,13 @@ function validateMonth(month: string): void {
   }
 }
 
-function isValidDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(value.slice(0, 7))
-    && year >= 1000 && year <= 9999
-}
-
 function daysInMonth(month: string): number {
   const [year, monthNumber] = month.split('-').map(Number)
   return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
 }
 
-function lastDayOfMonth(month: string): string {
+export function lastDayOfMonth(month: string): string {
   return `${month}-${String(daysInMonth(month)).padStart(2, '0')}`
-}
-
-function clampDateToYear(date: string, year: number): string {
-  const month = Number(date.slice(5, 7))
-  const day = Number(date.slice(8, 10))
-  const monthString = String(month).padStart(2, '0')
-  const clampedDay = Math.min(day, daysInMonth(`${year}-${monthString}`))
-  return `${year}-${monthString}-${String(clampedDay).padStart(2, '0')}`
 }
 
 function addMonths(month: string, amount: number): string {

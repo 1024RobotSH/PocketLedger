@@ -1,18 +1,24 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import {
+  ArrowLeft,
   ArrowDownRight,
   ArrowUpRight,
+  CalendarDays,
   ChartNoAxesCombined,
   ChevronRight,
+  CircleDollarSign,
   CircleUserRound,
+  Database,
   House,
+  Info,
   Leaf,
-  Monitor,
-  Moon,
-  ShieldCheck,
-  Sun,
+  RefreshCw,
+  Repeat2,
+  Settings,
+  Smartphone,
   Tags,
   Target,
+  TrendingUp,
   WalletCards,
 } from 'lucide-react'
 import { InsightThresholdSettings } from './components/InsightThresholdSettings'
@@ -31,8 +37,11 @@ import IncomeTargetPage from './pages/IncomeTargetPage'
 import InsightsRulesPage from './pages/InsightsRulesPage'
 import {
   CategoryStatisticsPage,
+  ExpenseAnalysisPage,
   ExpensePage,
+  IncomeAnalysisPage,
   InsightsPage,
+  SideIncomeAnalysisPage,
   SideIncomePage,
 } from './pages/InsightsPage'
 import RecycleBinPage from './pages/RecycleBinPage'
@@ -45,9 +54,15 @@ import {
   type TransactionAnomalyState,
 } from './services/reliabilityService'
 import { SettingsRepository } from './repositories/settingsRepository'
+import { IncomeTargetRepository } from './repositories/incomeTargetRepository'
+import { getCurrentLocalMonth } from './services/transactionService'
+import {
+  getConsumptionInsights,
+  type InsightItem,
+  type InsightRuleId,
+} from './services/insightService'
 import './App.css'
 
-type ThemeMode = 'system' | 'light' | 'dark'
 const CategoryManagementPage = lazy(
   () => import('./pages/CategoryManagementPage'),
 )
@@ -66,7 +81,6 @@ function App() {
 function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [themeMode, setThemeMode] = useState<ThemeMode>('system')
   const [showEmoji, setShowEmoji] = useState(true)
   const [notice, setNotice] = useState('')
   const [anomaly, setAnomaly] = useState<TransactionAnomalyState>()
@@ -74,37 +88,21 @@ function AppShell() {
 
   useEffect(() => {
     let active = true
-    Promise.all([
-      settingsRepository.get('themeMode'),
-      settingsRepository.get('showEmoji'),
-    ])
-      .then(([storedTheme, storedEmoji]) => {
+    settingsRepository
+      .get('showEmoji')
+      .then((storedEmoji) => {
         if (!active) return
-        if (
-          storedTheme === 'system' ||
-          storedTheme === 'light' ||
-          storedTheme === 'dark'
-        ) {
-          setThemeMode(storedTheme)
-        }
         if (typeof storedEmoji === 'boolean') {
           setShowEmoji(storedEmoji)
         }
       })
       .catch(() => {
-        setNotice('外观设置读取失败，已使用默认设置')
+        setNotice('设置读取失败，已使用默认值')
       })
     return () => {
       active = false
     }
   }, [settingsRepository])
-
-  const changeThemeMode = (mode: ThemeMode) => {
-    setThemeMode(mode)
-    void settingsRepository.set('themeMode', mode).catch(() => {
-      setNotice('主题设置保存失败')
-    })
-  }
 
   const changeShowEmoji = (value: boolean) => {
     setShowEmoji(value)
@@ -128,16 +126,8 @@ function AppShell() {
   }, [])
 
   useEffect(() => {
-    const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
-    const applyTheme = () => {
-      document.documentElement.dataset.theme =
-        themeMode === 'system' ? (colorScheme.matches ? 'dark' : 'light') : themeMode
-    }
-
-    applyTheme()
-    colorScheme.addEventListener('change', applyTheme)
-    return () => colorScheme.removeEventListener('change', applyTheme)
-  }, [themeMode])
+    document.documentElement.dataset.theme = 'light'
+  }, [])
 
   useEffect(() => {
     if (!notice) return
@@ -190,6 +180,18 @@ function AppShell() {
               element={<ExpensePage showEmoji={showEmoji} />}
             />
             <Route
+              path="/income-analysis"
+              element={<IncomeAnalysisPage showEmoji={showEmoji} />}
+            />
+            <Route
+              path="/expense-analysis"
+              element={<ExpenseAnalysisPage showEmoji={showEmoji} />}
+            />
+            <Route
+              path="/side-income-analysis"
+              element={<SideIncomeAnalysisPage showEmoji={showEmoji} />}
+            />
+            <Route
               path="/income"
               element={<SideIncomePage showEmoji={showEmoji} />}
             />
@@ -202,14 +204,12 @@ function AppShell() {
               element={<CategoryStatisticsPage showEmoji={showEmoji} />}
             />
             <Route path="/insights" element={<InsightsPage showEmoji={showEmoji} />} />
+            <Route path="/insight-results" element={<InsightResultPage showEmoji={showEmoji} />} />
             <Route
               path="/profile"
               element={
                 <ProfilePage
-                  themeMode={themeMode}
-                  setThemeMode={changeThemeMode}
                   showEmoji={showEmoji}
-                  setShowEmoji={changeShowEmoji}
                 />
               }
             />
@@ -232,6 +232,8 @@ function AppShell() {
             <Route path="/backup" element={<BackupPage />} />
             <Route path="/income-targets" element={<IncomeTargetPage />} />
             <Route path="/insights-rules" element={<InsightsRulesPage />} />
+            <Route path="/settings" element={<SettingsPage showEmoji={showEmoji} setShowEmoji={changeShowEmoji} />} />
+            <Route path="/about" element={<AboutPage showEmoji={showEmoji} />} />
             <Route
               path="/bills"
               element={<BillsPage showEmoji={showEmoji} onToast={setNotice} />}
@@ -304,15 +306,9 @@ function AppShell() {
 }
 
 function ProfilePage({
-  themeMode,
-  setThemeMode,
   showEmoji,
-  setShowEmoji,
 }: {
-  themeMode: ThemeMode
-  setThemeMode: (mode: ThemeMode) => void
   showEmoji: boolean
-  setShowEmoji: (show: boolean) => void
 }) {
   const navigate = useNavigate()
   const [backupReminderVisible, setBackupReminderVisible] = useState(false)
@@ -379,7 +375,7 @@ function ProfilePage({
 
       <section className="card profile-card" aria-labelledby="manage-title">
         <h2 className="card-heading" id="manage-title">
-        管理
+          基本设置
         </h2>
         <ProfileAction
           icon={<Tags aria-hidden="true" />}
@@ -392,56 +388,92 @@ function ProfilePage({
           onClick={() => navigate('/income-sources')}
         />
         <ProfileAction
-          icon={<Target aria-hidden="true" />}
-          label="预期目标"
-          onClick={() => navigate('/income-targets')}
+          icon={<ChartNoAxesCombined aria-hidden="true" />}
+          label="消费洞察规则"
+          onClick={() => navigate('/insights-rules')}
         />
+      </section>
+
+      <section className="card profile-card" aria-labelledby="system-title">
+        <h2 className="card-heading" id="system-title">
+          系统设置
+        </h2>
         <ProfileAction
-          icon={<ShieldCheck aria-hidden="true" />}
+          icon={<Database aria-hidden="true" />}
           label="数据备份与恢复"
           onClick={() => navigate('/backup')}
         />
         <ProfileAction
-          icon={<ChartNoAxesCombined aria-hidden="true" />}
-          label="消费洞察规则"
-          onClick={() => navigate('/insights-rules')}
-          isLast
+          icon={<Settings aria-hidden="true" />}
+          label="设置"
+          onClick={() => navigate('/settings')}
+        />
+        <ProfileAction
+          icon={<Info aria-hidden="true" />}
+          label="关于简账"
+          onClick={() => navigate('/about')}
         />
       </section>
 
-      <section className="card profile-card" aria-labelledby="appearance-title">
-        <h2 className="card-heading" id="appearance-title">
-          外观
+      <InsightThresholdSettings />
+    </section>
+  )
+}
+
+function formatYuan(amount: number): string {
+  const absoluteAmount = Math.abs(amount)
+  const yuan = Math.floor(absoluteAmount / 100)
+  const cents = String(absoluteAmount % 100).padStart(2, '0')
+  return `${yuan.toLocaleString('zh-CN')}.${cents}`
+}
+
+function SettingsPage({
+  showEmoji,
+  setShowEmoji,
+}: {
+  showEmoji: boolean
+  setShowEmoji: (show: boolean) => void
+}) {
+  const navigate = useNavigate()
+  const [sideTargetAmount, setSideTargetAmount] = useState<number | null>(null)
+  const [totalTargetAmount, setTotalTargetAmount] = useState<number | null>(null)
+  const targetRepo = useState(() => new IncomeTargetRepository())[0]
+
+  useEffect(() => {
+    let active = true
+    const month = getCurrentLocalMonth()
+    Promise.all([
+      targetRepo.getForMonth(month, 'side'),
+      targetRepo.getForMonth(month, 'total'),
+    ])
+      .then(([side, total]) => {
+        if (!active) return
+        setSideTargetAmount(side?.amount ?? null)
+        setTotalTargetAmount(total?.amount ?? null)
+      })
+      .catch(() => {
+        if (!active) return
+        setSideTargetAmount(null)
+        setTotalTargetAmount(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [targetRepo])
+
+  return (
+    <section aria-labelledby="settings-title">
+      <PageHeader
+        title="设置"
+        subtitle="个性偏好与目标管理"
+        showEmoji={showEmoji}
+        onBack={() => navigate(-1)}
+      />
+
+      <section className="card profile-card" aria-labelledby="pref-title">
+        <h2 className="card-heading" id="pref-title">
+          偏好
         </h2>
-        <div className="preference-row preference-row-column">
-          <span className="preference-label">
-            <Sun size={18} aria-hidden="true" />
-            深色模式
-          </span>
-          <div className="theme-options" role="group" aria-label="主题模式">
-            <ThemeOption
-              icon={<Monitor aria-hidden="true" />}
-              label="跟随系统"
-              mode="system"
-              selectedMode={themeMode}
-              onSelect={setThemeMode}
-            />
-            <ThemeOption
-              icon={<Sun aria-hidden="true" />}
-              label="浅色"
-              mode="light"
-              selectedMode={themeMode}
-              onSelect={setThemeMode}
-            />
-            <ThemeOption
-              icon={<Moon aria-hidden="true" />}
-              label="深色"
-              mode="dark"
-              selectedMode={themeMode}
-              onSelect={setThemeMode}
-            />
-          </div>
-        </div>
         <div className="preference-row">
           <span className="preference-label">
             <Leaf size={18} aria-hidden="true" />
@@ -460,19 +492,248 @@ function ProfilePage({
         </div>
       </section>
 
-      <InsightThresholdSettings />
+      <section className="card profile-card" aria-labelledby="targets-title">
+        <h2 className="card-heading" id="targets-title">
+          目标
+        </h2>
+        <button
+          className="profile-action profile-action-target"
+          onClick={() => navigate('/income-targets')}
+          type="button"
+        >
+          <span className="profile-action-icon">
+            <Target aria-hidden="true" />
+          </span>
+          <span className="profile-action-label">月度副业收入目标</span>
+          <span className="profile-action-amount">
+            {sideTargetAmount !== null
+              ? `¥${formatYuan(sideTargetAmount)}`
+              : '未设置'}
+          </span>
+          <ChevronRight className="chevron-icon" size={18} aria-hidden="true" />
+        </button>
+        <button
+          className="profile-action profile-action-target"
+          onClick={() => navigate('/income-targets')}
+          type="button"
+        >
+          <span className="profile-action-icon">
+            <WalletCards aria-hidden="true" />
+          </span>
+          <span className="profile-action-label">月度总收入目标</span>
+          <span className="profile-action-amount">
+            {totalTargetAmount !== null
+              ? `¥${formatYuan(totalTargetAmount)}`
+              : '未设置'}
+          </span>
+          <ChevronRight className="chevron-icon" size={18} aria-hidden="true" />
+        </button>
+      </section>
+    </section>
+  )
+}
 
-      <section className="card about-card">
-        <div className="about-mark" aria-hidden="true">
-          <WalletCards size={24} />
+const APP_VERSION = 'v0.0.0'
+
+function AboutPage({ showEmoji }: { showEmoji: boolean }) {
+  const navigate = useNavigate()
+  const [installState, setInstallState] = useState('浏览器中使用')
+
+  useEffect(() => {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      // @ts-expect-error - iOS Safari uses navigator.standalone
+      window.navigator.standalone === true
+    setInstallState(isStandalone ? '已安装（独立窗口）' : '未安装（浏览器中使用）')
+  }, [])
+
+  const handleRefresh = () => {
+    window.location.reload()
+  }
+
+  return (
+    <section aria-labelledby="about-title">
+      <PageHeader
+        title="关于简账"
+        subtitle="简单记账，清晰生活"
+        showEmoji={showEmoji}
+        onBack={() => navigate(-1)}
+      />
+
+      <section className="card about-hero">
+        <div className="about-hero-icon" aria-hidden="true">
+          <WalletCards size={32} />
         </div>
-        <div className="about-info">
-          <div className="about-title-row">
-            <h2>简账 Pocket Ledger</h2>
-            <span className="about-version">v0.0.0</span>
+        <h2>简账 Pocket Ledger</h2>
+        <p>轻量个人记账 · 数据仅存于本设备</p>
+      </section>
+
+      <section className="card about-info-list">
+        <div className="about-info-row">
+          <span className="about-info-label">安装状态</span>
+          <span className="about-info-value">{installState}</span>
+        </div>
+        <div className="about-info-row">
+          <span className="about-info-label">数据占用</span>
+          <span className="about-info-value">本地 IndexedDB</span>
+        </div>
+        <div className="about-info-row">
+          <span className="about-info-label">应用版本</span>
+          <span className="about-info-value">{APP_VERSION}</span>
+        </div>
+      </section>
+
+      <section className="card about-actions">
+        <button className="primary-button about-action-btn" type="button">
+          检测更新
+        </button>
+        <button
+          className="secondary-button about-action-btn"
+          onClick={handleRefresh}
+          type="button"
+        >
+          <RefreshCw size={16} aria-hidden="true" />
+          刷新应用资源
+        </button>
+        <p className="about-hint">
+          刷新应用资源不会删除账单数据，但需要重新加载应用。
+        </p>
+      </section>
+
+      <section className="card about-install">
+        <h3 className="about-install-title">
+          <Smartphone size={18} aria-hidden="true" />
+          添加到主屏幕（推荐）
+        </h3>
+        <ul className="about-install-list">
+          <li>
+            <strong>iPhone / iPad：</strong>
+            Safari 打开本页 → 点「分享」按钮 →「添加到主屏幕」。
+          </li>
+          <li>
+            <strong>电脑：</strong>
+            Chrome / Edge 地址栏右侧的安装图标，或在菜单中选择「安装」。
+          </li>
+        </ul>
+        <p className="about-hint">
+          安装后像 App 一样全屏使用，浏览器不会清理简账的离线数据。
+        </p>
+      </section>
+    </section>
+  )
+}
+
+const insightRuleIcons: Record<InsightRuleId, typeof ChartNoAxesCombined> = {
+  R1: ChartNoAxesCombined,
+  R2: CircleDollarSign,
+  R3: ArrowUpRight,
+  R4: CircleDollarSign,
+  R5: TrendingUp,
+  R6: Repeat2,
+  R7: CircleDollarSign,
+  R8: ArrowUpRight,
+  R9: ArrowDownRight,
+  R10: CalendarDays,
+}
+
+function InsightResultPage({ showEmoji }: { showEmoji: boolean }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [analysis, setAnalysis] = useState<Awaited<ReturnType<typeof getConsumptionInsights>>>()
+  const [loadError, setLoadError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    getConsumptionInsights()
+      .then((result) => {
+        if (active) {
+          setAnalysis(result)
+          setLoadError('')
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setAnalysis(undefined)
+          setLoadError(cause instanceof Error ? cause.message : '消费洞察计算失败')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [refresh])
+
+  const openTarget = (item: InsightItem) => {
+    const params = new URLSearchParams(item.target.query)
+    if (item.target.path === '/bills') {
+      params.set('from', `${location.pathname}${location.search}`)
+    }
+    navigate(`${item.target.path}?${params.toString()}`, {
+      state: { sourceScrollY: window.scrollY },
+    })
+  }
+
+  return (
+    <section className="insights-page insights-container">
+      <PageHeader
+        title="消费洞察结果"
+        subtitle="本地规则分析"
+        showEmoji={showEmoji}
+        onBack={() => navigate(-1)}
+      />
+      <section aria-label="消费洞察结果" className="card consumption-insights-card">
+        {loadError ? (
+          <div className="consumption-insights-empty">
+            <p role="alert">暂无分析结果</p>
+            <small>{loadError}</small>
+            <button
+              className="text-button"
+              onClick={() => setRefresh((version) => version + 1)}
+              type="button"
+            >
+              重试
+            </button>
           </div>
-          <p>简单记账，清晰生活</p>
-        </div>
+        ) : !analysis ? (
+          <p className="consumption-insights-empty" aria-live="polite">正在分析本地账单…</p>
+        ) : analysis.insufficientData ? (
+          <p className="consumption-insights-empty">
+            {showEmoji && <span aria-hidden="true">🔍 </span>}
+            数据不足，记满两个月账单后即可查看分析
+          </p>
+        ) : analysis.items.length === 0 ? (
+          <p className="consumption-insights-empty">
+            {showEmoji && <span aria-hidden="true">🌱 </span>}
+            暂无可触发的分析，持续记录即可发现消费变化
+          </p>
+        ) : (
+          <ul className="consumption-insight-list">
+            {analysis.items.map((item) => {
+              const Icon = insightRuleIcons[item.ruleId]
+              return (
+                <li key={item.id}>
+                  <button
+                    aria-label={`${item.ruleId}：${item.text}`}
+                    className="consumption-insight-item"
+                    onClick={() => openTarget(item)}
+                    type="button"
+                  >
+                    <span className={`consumption-insight-icon insight-icon-${item.ruleId.toLowerCase()}`}>
+                      {showEmoji && item.entityIcon
+                        ? item.entityIcon
+                        : <Icon aria-hidden="true" size={18} />}
+                    </span>
+                    <span className="consumption-insight-text">
+                      <span className="consumption-insight-rule">{item.ruleId}</span>
+                      <span>{item.text}</span>
+                    </span>
+                    <ChevronRight aria-hidden="true" className="consumption-insight-chevron" size={18} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </section>
     </section>
   )
@@ -490,15 +751,28 @@ function PageHeader({
   title,
   subtitle,
   showEmoji,
+  onBack,
 }: {
   title: string
   subtitle: string
   showEmoji: boolean
+  onBack?: () => void
 }) {
   return (
     <header className="page-header">
-      <div>
-        <h1 className="page-title">{title}</h1>
+      <div className="page-header-title-block">
+        {onBack ? (
+          <button
+            className="header-title-button"
+            onClick={onBack}
+            type="button"
+          >
+            <ArrowLeft size={20} aria-hidden="true" />
+            <h1 className="page-title">{title}</h1>
+          </button>
+        ) : (
+          <h1 className="page-title">{title}</h1>
+        )}
         <p className="page-subtitle">{subtitle}</p>
       </div>
       <div className="avatar" aria-label="简账个人中心">
@@ -509,32 +783,6 @@ function PageHeader({
         )}
       </div>
     </header>
-  )
-}
-
-function ThemeOption({
-  icon,
-  label,
-  mode,
-  selectedMode,
-  onSelect,
-}: {
-  icon: ReactNode
-  label: string
-  mode: ThemeMode
-  selectedMode: ThemeMode
-  onSelect: (mode: ThemeMode) => void
-}) {
-  return (
-    <button
-      aria-pressed={selectedMode === mode}
-      className={`theme-option${selectedMode === mode ? ' is-selected' : ''}`}
-      onClick={() => onSelect(mode)}
-      type="button"
-    >
-      {icon}
-      {label}
-    </button>
   )
 }
 
