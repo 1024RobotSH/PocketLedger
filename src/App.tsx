@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Sun,
   Tags,
-  Trash2,
+  Target,
   WalletCards,
 } from 'lucide-react'
 import { InsightThresholdSettings } from './components/InsightThresholdSettings'
@@ -27,7 +27,14 @@ import {
 import BackupPage from './pages/BackupPage'
 import BillsPage from './pages/BillsPage'
 import HomePage from './pages/HomePage'
-import { ExpensePage, InsightsPage, SideIncomePage } from './pages/InsightsPage'
+import IncomeTargetPage from './pages/IncomeTargetPage'
+import InsightsRulesPage from './pages/InsightsRulesPage'
+import {
+  CategoryStatisticsPage,
+  ExpensePage,
+  InsightsPage,
+  SideIncomePage,
+} from './pages/InsightsPage'
 import RecycleBinPage from './pages/RecycleBinPage'
 import { database } from './database/db'
 import {
@@ -190,6 +197,10 @@ function AppShell() {
               path="/insights/side-income"
               element={<SideIncomePage showEmoji={showEmoji} />}
             />
+            <Route
+              path="/category-statistics"
+              element={<CategoryStatisticsPage showEmoji={showEmoji} />}
+            />
             <Route path="/insights" element={<InsightsPage showEmoji={showEmoji} />} />
             <Route
               path="/profile"
@@ -219,6 +230,8 @@ function AppShell() {
               }
             />
             <Route path="/backup" element={<BackupPage />} />
+            <Route path="/income-targets" element={<IncomeTargetPage />} />
+            <Route path="/insights-rules" element={<InsightsRulesPage />} />
             <Route
               path="/bills"
               element={<BillsPage showEmoji={showEmoji} onToast={setNotice} />}
@@ -333,7 +346,7 @@ function ProfilePage({
             <small>
               {backupReminderReason === 'never-backed-up'
                 ? '首次记账已有 7 天，建议导出一份备份'
-                : '已超过 30 天未备份，建议导出数据'}
+                : '已超过 1 个月未备份，建议导出数据'}
             </small>
           </div>
           <button
@@ -379,14 +392,19 @@ function ProfilePage({
           onClick={() => navigate('/income-sources')}
         />
         <ProfileAction
+          icon={<Target aria-hidden="true" />}
+          label="预期目标"
+          onClick={() => navigate('/income-targets')}
+        />
+        <ProfileAction
           icon={<ShieldCheck aria-hidden="true" />}
           label="数据备份与恢复"
           onClick={() => navigate('/backup')}
         />
         <ProfileAction
-          icon={<Trash2 aria-hidden="true" />}
-          label="回收站"
-          onClick={() => navigate('/trash')}
+          icon={<ChartNoAxesCombined aria-hidden="true" />}
+          label="消费洞察规则"
+          onClick={() => navigate('/insights-rules')}
           isLast
         />
       </section>
@@ -448,8 +466,11 @@ function ProfilePage({
         <div className="about-mark" aria-hidden="true">
           <WalletCards size={24} />
         </div>
-        <div>
-          <h2>简账 Pocket Ledger</h2>
+        <div className="about-info">
+          <div className="about-title-row">
+            <h2>简账 Pocket Ledger</h2>
+            <span className="about-version">v0.0.0</span>
+          </div>
           <p>简单记账，清晰生活</p>
         </div>
       </section>

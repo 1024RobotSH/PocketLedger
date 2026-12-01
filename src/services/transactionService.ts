@@ -1,12 +1,14 @@
 import type {
   Category,
   IncomeSource,
+  IncomeTargetType,
   Setting,
   Transaction,
   TransactionType,
 } from '../database/types'
 import { CategoryRepository } from '../repositories/categoryRepository'
 import { IncomeSourceRepository } from '../repositories/incomeSourceRepository'
+import { IncomeTargetRepository } from '../repositories/incomeTargetRepository'
 import { TransactionRepository } from '../repositories/transactionRepository'
 
 export interface HomeTransaction {
@@ -20,6 +22,8 @@ export interface HomeDashboardData {
   incomeAmount: number
   expenseAmount: number
   balance: number
+  totalIncomeTargetAmount: number | undefined
+  sideIncomeTargetAmount: number | undefined
   recentTransactions: HomeTransaction[]
 }
 
@@ -37,12 +41,14 @@ export interface TransactionServiceRepositories {
   transactions: TransactionRepository
   categories: CategoryRepository
   incomeSources: IncomeSourceRepository
+  incomeTargets?: IncomeTargetRepository
 }
 
 const defaultRepositories: TransactionServiceRepositories = {
   transactions: new TransactionRepository(),
   categories: new CategoryRepository(),
   incomeSources: new IncomeSourceRepository(),
+  incomeTargets: new IncomeTargetRepository(),
 }
 
 export async function getHomeDashboard(
@@ -101,11 +107,25 @@ export async function getHomeDashboard(
     return { transaction, category, incomeSource: source }
   })
 
+  // 读取收入目标（getForMonth 返回当月或之前最近的一条设置）
+  const getTarget = async (type: IncomeTargetType): Promise<number | undefined> => {
+    if (!repositories.incomeTargets) return undefined
+    const target = await repositories.incomeTargets.getForMonth(month, type)
+    return target && target.amount > 0 ? target.amount : undefined
+  }
+
+  const [totalIncomeTargetAmount, sideIncomeTargetAmount] = await Promise.all([
+    getTarget('total'),
+    getTarget('side'),
+  ])
+
   return {
     month,
     incomeAmount,
     expenseAmount,
     balance: incomeAmount - expenseAmount,
+    totalIncomeTargetAmount,
+    sideIncomeTargetAmount,
     recentTransactions,
   }
 }

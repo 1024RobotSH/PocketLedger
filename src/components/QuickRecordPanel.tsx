@@ -8,11 +8,10 @@ import {
 import { X } from 'lucide-react'
 import type {
   Category,
-  IncomeSource,
+  IncomeCategoryGroup,
   TransactionType,
 } from '../database/types'
 import { CategoryRepository } from '../repositories/categoryRepository'
-import { IncomeSourceRepository } from '../repositories/incomeSourceRepository'
 import { SettingsRepository } from '../repositories/settingsRepository'
 import {
   createTransaction,
@@ -20,7 +19,7 @@ import {
   getCurrentLocalTime,
   parseAmountToCents,
 } from '../services/transactionService'
-import { categoryIcon, incomeSourceIcon } from '../utils/categoryIcon'
+import { categoryIcon } from '../utils/categoryIcon'
 import './QuickRecordPanel.css'
 
 interface QuickRecordPanelProps {
@@ -31,8 +30,18 @@ interface QuickRecordPanelProps {
 }
 
 const categoryRepository = new CategoryRepository()
-const incomeSourceRepository = new IncomeSourceRepository()
 const settingsRepository = new SettingsRepository()
+
+const incomeGroupMeta: ReadonlyArray<{
+  group: IncomeCategoryGroup
+  label: string
+  emoji: string
+}> = [
+  { group: 'basic', label: '基础收入', emoji: '💼' },
+  { group: 'wechat', label: '公众号', emoji: '📣' },
+  { group: 'zhihu', label: '知乎平台', emoji: '✒️' },
+  { group: 'other', label: '其他收入', emoji: '🧩' },
+]
 
 function QuickRecordPanel({
   showEmoji,
@@ -46,11 +55,7 @@ function QuickRecordPanel({
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [categories, setCategories] = useState<Category[]>([])
-  const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([])
-  const [incomeSourceId, setIncomeSourceId] = useState<string | null>(null)
-  const [recentIncomeSourceId, setRecentIncomeSourceId] = useState<string | null>(
-    null,
-  )
+  const [incomeGroup, setIncomeGroup] = useState<IncomeCategoryGroup>('basic')
   const [transactionDate, setTransactionDate] = useState(getCurrentLocalDate)
   const [transactionTime, setTransactionTime] = useState(getCurrentLocalTime)
   const [note, setNote] = useState('')
@@ -61,30 +66,12 @@ function QuickRecordPanel({
 
   useEffect(() => {
     let active = true
-
-    Promise.all([
-      incomeSourceRepository.list(),
-      settingsRepository.get('defaultTransactionType'),
-      settingsRepository.get('recentIncomeSource'),
-    ])
-      .then(([sources, defaultType, recentSource]) => {
+    settingsRepository
+      .get('defaultTransactionType')
+      .then((defaultType) => {
         if (!active) return
-        setIncomeSources(sources)
-
-        const validRecentSource =
-          typeof recentSource === 'string' &&
-          sources.some((source) => source.id === recentSource)
-            ? recentSource
-            : null
-        setRecentIncomeSourceId(validRecentSource)
-        if (
-          defaultType === 'income' ||
-          defaultType === 'expense'
-        ) {
+        if (defaultType === 'income' || defaultType === 'expense') {
           setType(defaultType)
-          setIncomeSourceId(
-            defaultType === 'income' ? validRecentSource : null,
-          )
         }
       })
       .catch((cause: unknown) => {
@@ -102,10 +89,10 @@ function QuickRecordPanel({
 
   useEffect(() => {
     let active = true
-    const recentCategoryKey = `recentCategory.${type}`
+    const recentCategoryKey = `recentCategory.${type}.${type === 'income' ? incomeGroup : ''}`
     const categoriesRequest =
       type === 'income'
-        ? categoryRepository.listAvailableForIncomeSource(incomeSourceId)
+        ? categoryRepository.listByIncomeGroup(incomeGroup)
         : categoryRepository.listByType(type)
 
     Promise.all([
@@ -121,15 +108,7 @@ function QuickRecordPanel({
           availableCategories.some(({ id }) => id === recentCategory)
             ? recentCategory
             : undefined
-        const defaultCategory =
-          (incomeSourceId
-            ? availableCategories.find(
-                (category) => category.sourceId === incomeSourceId,
-              )
-            : undefined) ??
-          availableCategories.find((category) => category.sourceId == null) ??
-          availableCategories[0]
-        setCategoryId(recentId ?? defaultCategory?.id ?? '')
+        setCategoryId(recentId ?? availableCategories[0]?.id ?? '')
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -142,7 +121,7 @@ function QuickRecordPanel({
     return () => {
       active = false
     }
-  }, [type, incomeSourceId])
+  }, [type, incomeGroup])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -157,15 +136,10 @@ function QuickRecordPanel({
     setCategoryId('')
     setError('')
     setSaveFailed(false)
-    if (nextType === 'expense') {
-      setIncomeSourceId(null)
-    } else if (recentIncomeSourceId) {
-      setIncomeSourceId(recentIncomeSourceId)
-    }
   }
 
-  const handleSourceChange = (nextSourceId: string | null) => {
-    setIncomeSourceId(nextSourceId)
+  const handleGroupChange = (nextGroup: IncomeCategoryGroup) => {
+    setIncomeGroup(nextGroup)
     setCategoryId('')
     setError('')
     setSaveFailed(false)
@@ -190,6 +164,10 @@ function QuickRecordPanel({
       return
     }
 
+    const selectedCategory = categories.find((cat) => cat.id === categoryId)
+    const inferredSourceId =
+      type === 'income' ? (selectedCategory?.sourceId ?? null) : null
+
     savingRef.current = true
     setSaving(true)
     setError('')
@@ -199,15 +177,12 @@ function QuickRecordPanel({
         type,
         amount: amountCents,
         categoryId,
-        incomeSourceId: type === 'income' ? incomeSourceId : null,
+        incomeSourceId: inferredSourceId,
         transactionDate,
         ...(transactionTime ? { transactionTime } : {}),
         note: note.trim(),
       })
 
-      if (type === 'income' && incomeSourceId) {
-        setRecentIncomeSourceId(incomeSourceId)
-      }
       onSaved()
       onToast(
         saveAndContinue
@@ -242,12 +217,6 @@ function QuickRecordPanel({
   const handleBackdropClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget && !saving) onClose()
   }
-
-  const sortedCategories = [...categories].sort((left, right) => {
-    if (left.id === categoryId) return -1
-    if (right.id === categoryId) return 1
-    return left.sortOrder - right.sortOrder
-  })
 
   return (
     <div
@@ -317,31 +286,18 @@ function QuickRecordPanel({
 
           {type === 'income' && (
             <fieldset className="income-source-section">
-              <legend>收入渠道 <span>可选</span></legend>
+              <legend>收入分类组</legend>
               <div className="source-chips">
-                <button
-                  aria-pressed={incomeSourceId === null}
-                  className={`source-chip${incomeSourceId === null ? ' is-selected' : ''}`}
-                  onClick={() => handleSourceChange(null)}
-                  type="button"
-                >
-                  {incomeSourceIcon('regular', '💼', showEmoji)}
-                  <span>普通收入</span>
-                </button>
-                {incomeSources.map((source) => (
+                {incomeGroupMeta.map(({ group, label, emoji }) => (
                   <button
-                    aria-pressed={incomeSourceId === source.id}
-                    className={`source-chip${incomeSourceId === source.id ? ' is-selected' : ''}`}
-                    key={source.id}
-                    onClick={() => handleSourceChange(source.id)}
+                    aria-pressed={incomeGroup === group}
+                    className={`source-chip${incomeGroup === group ? ' is-selected' : ''}`}
+                    key={group}
+                    onClick={() => handleGroupChange(group)}
                     type="button"
                   >
-                    {incomeSourceIcon(
-                      source.id,
-                      source.icon,
-                      showEmoji,
-                    )}
-                    <span>{source.name}</span>
+                    <span aria-hidden="true">{emoji}</span>
+                    <span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -351,7 +307,7 @@ function QuickRecordPanel({
           <fieldset className="category-section">
             <legend>{type === 'income' ? '收入类别' : '选择分类'}</legend>
             <div className="category-grid">
-              {sortedCategories.map((category) => (
+              {categories.map((category) => (
                 <button
                   aria-pressed={categoryId === category.id}
                   className={`category-choice${categoryId === category.id ? ' is-selected' : ''}`}

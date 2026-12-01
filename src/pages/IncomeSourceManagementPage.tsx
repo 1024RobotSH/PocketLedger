@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowDown,
   ArrowUp,
+  MoreHorizontal,
   Pencil,
   Plus,
 } from 'lucide-react'
@@ -33,6 +34,7 @@ export function IncomeSourceManagementPage({
   const [sources, setSources] = useState<ManagedIncomeSource[]>([])
   const [draft, setDraft] = useState<IncomeSourceDraft>(emptyDraft)
   const [editingId, setEditingId] = useState<string>()
+  const [detailsSourceId, setDetailsSourceId] = useState<string>()
   const [formOpen, setFormOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -116,6 +118,13 @@ export function IncomeSourceManagementPage({
       setBusy(false)
     }
   }
+
+  const selectedSource = sources.find(
+    (source) => source.id === detailsSourceId,
+  )
+  const selectedSourceIndex = sources.findIndex(
+    (source) => source.id === detailsSourceId,
+  )
 
   return (
     <section className="management-page" aria-labelledby="source-management-title">
@@ -212,88 +221,137 @@ export function IncomeSourceManagementPage({
       ) : sources.length === 0 ? (
         <section className="card management-empty">还没有收入渠道</section>
       ) : (
-        <div className="management-items">
+        <div className="management-source-items">
           {sources.map((source, index) => (
             <article
-              className={`card management-item${source.isActive ? '' : ' is-inactive'}`}
+              className={`card management-source-tile${source.isActive ? '' : ' is-inactive'}`}
+              data-source-tone={Math.floor(index / 3) % 3}
               key={source.id}
             >
-              <span
-                className="management-item-icon income"
-                style={{ color: source.color }}
+              <button
+                aria-label={`编辑${source.name}`}
+                className="management-source-open"
+                disabled={busy}
+                onClick={() => beginEdit(source)}
+                type="button"
               >
-                {incomeSourceIcon(source.id, source.icon, showEmoji, 20)}
-              </span>
-              <div className="management-item-content">
+                <span
+                  className="management-category-icon income"
+                  style={{ color: source.color }}
+                >
+                  {incomeSourceIcon(source.id, source.icon, showEmoji, 22)}
+                </span>
                 <strong>{source.name}</strong>
                 <small>
                   {source.transactionCount} 笔关联收入
                   {!source.isActive && ' · 已停用'}
                 </small>
-                {source.transactionCount > 0 && (
-                  <small className="management-history-hint">
-                    停用不影响历史账单及统计
-                  </small>
-                )}
-              </div>
-              <div className="management-item-actions">
-                <button
-                  aria-label={`上移${source.name}`}
-                  className="management-icon-button"
-                  disabled={busy || index === 0}
-                  onClick={() =>
-                    void runAction(
-                      () => management.moveIncomeSource(source.id, -1),
-                      '收入渠道顺序已更新',
-                    )
-                  }
-                  type="button"
-                >
-                  <ArrowUp size={17} aria-hidden="true" />
-                </button>
-                <button
-                  aria-label={`下移${source.name}`}
-                  className="management-icon-button"
-                  disabled={busy || index === sources.length - 1}
-                  onClick={() =>
-                    void runAction(
-                      () => management.moveIncomeSource(source.id, 1),
-                      '收入渠道顺序已更新',
-                    )
-                  }
-
-                  type="button"
-                >
-                  <ArrowDown size={17} aria-hidden="true" />
-                </button>
-                <button
-                  aria-label={`编辑${source.name}`}
-                  className="management-icon-button"
-                  disabled={busy}
-                  onClick={() => beginEdit(source)}
-                  type="button"
-                >
-                  <Pencil size={17} aria-hidden="true" />
-                </button>
-                <button
-                  aria-pressed={!source.isActive}
-                  className={`management-status-button${source.isActive ? '' : ' is-active'}`}
-                  disabled={busy}
-                  onClick={() =>
-                    void runAction(
-                      () => management.setIncomeSourceActive(source.id, !source.isActive),
-                      source.isActive ? '收入渠道已停用' : '收入渠道已启用',
-                    )
-                  }
-
-                  type="button"
-                >
-                  {source.isActive ? '停用' : '启用'}
-                </button>
-              </div>
+              </button>
+              <button
+                aria-expanded={detailsSourceId === source.id}
+                aria-label={`更多操作：${source.name}`}
+                className="management-category-more"
+                disabled={busy}
+                onClick={() =>
+                  setDetailsSourceId((current) =>
+                    current === source.id ? undefined : source.id,
+                  )
+                }
+                type="button"
+              >
+                <MoreHorizontal size={19} aria-hidden="true" />
+              </button>
             </article>
           ))}
         </div>
+      )}
+
+      {selectedSource && (
+        <section
+          aria-labelledby="source-details-title"
+          className="card management-category-details"
+        >
+          <div className="management-category-details-heading">
+            <div>
+              <h3 id="source-details-title">{selectedSource.name}</h3>
+              <small>
+                {selectedSource.transactionCount} 笔关联收入
+                {!selectedSource.isActive && ' · 已停用'}
+              </small>
+            </div>
+            <button
+              className="secondary-button"
+              onClick={() => setDetailsSourceId(undefined)}
+              type="button"
+            >
+              收起
+            </button>
+          </div>
+          {selectedSource.transactionCount > 0 && (
+            <p className="management-category-history-hint">
+              停用不会影响历史账单及统计。
+            </p>
+          )}
+          <div className="management-category-actions">
+            <button
+              className="secondary-button"
+              disabled={busy || selectedSourceIndex === 0}
+              onClick={() =>
+                void runAction(
+                  () => management.moveIncomeSource(selectedSource.id, -1),
+                  '收入渠道顺序已更新',
+                )
+              }
+              type="button"
+            >
+              <ArrowUp size={16} aria-hidden="true" />
+              上移
+            </button>
+            <button
+              className="secondary-button"
+              disabled={
+                busy || selectedSourceIndex === sources.length - 1
+              }
+              onClick={() =>
+                void runAction(
+                  () => management.moveIncomeSource(selectedSource.id, 1),
+                  '收入渠道顺序已更新',
+                )
+              }
+              type="button"
+            >
+              <ArrowDown size={16} aria-hidden="true" />
+              下移
+            </button>
+            <button
+              className="secondary-button"
+              disabled={busy}
+              onClick={() => beginEdit(selectedSource)}
+              type="button"
+            >
+              <Pencil size={16} aria-hidden="true" />
+              编辑渠道
+            </button>
+            <button
+              aria-pressed={!selectedSource.isActive}
+              className="secondary-button"
+              disabled={busy}
+              onClick={() =>
+                void runAction(
+                  () =>
+                    management.setIncomeSourceActive(
+                      selectedSource.id,
+                      !selectedSource.isActive,
+                    ),
+                  selectedSource.isActive ? '收入渠道已停用' : '收入渠道已启用',
+                )
+              }
+              type="button"
+            >
+              {selectedSource.isActive ? '停用' : '启用'}
+            </button>
+          </div>
+        </section>
       )}
 
       <p className="management-footnote">

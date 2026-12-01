@@ -78,6 +78,8 @@ function HomePage({
         balance={dashboard?.balance ?? 0}
         expense={dashboard?.expenseAmount ?? 0}
         income={dashboard?.incomeAmount ?? 0}
+        totalTarget={dashboard?.totalIncomeTargetAmount}
+        sideTarget={dashboard?.sideIncomeTargetAmount}
       />
 
       <button
@@ -198,31 +200,95 @@ function SummaryCard({
   income,
   expense,
   balance,
+  totalTarget,
+  sideTarget,
 }: {
   income: number
   expense: number
   balance: number
+  totalTarget?: number
+  sideTarget?: number
 }) {
+  const rateInfo = calculateSavingsRate(income, balance)
+  const totalPct = totalTarget ? Math.round((income / totalTarget) * 100) : undefined
   return (
     <section className="summary-card" aria-label="本月收支总览">
-      <p className="summary-label">本月结余</p>
-      <p className="summary-balance">
-        <span className="currency">{balance < 0 ? '−¥' : '¥'}</span>
-        {formatCents(Math.abs(balance))}
-      </p>
+      <div className="summary-header">
+        <div className="summary-balance-block">
+          <p className="summary-label">本月结余</p>
+          <p
+            className={`summary-balance ${
+              balance < 0 ? 'summary-balance-negative' : 'summary-balance-positive'
+            }`}
+          >
+            <span className="currency">{balance < 0 ? '−¥' : '¥'}</span>
+            {formatCents(Math.abs(balance))}
+          </p>
+        </div>
+        <div className="summary-rate-block">
+          <p className="summary-label">{rateInfo.label}</p>
+          <p
+            className={`summary-rate-value ${
+              balance < 0 ? 'summary-rate-negative' : 'summary-rate-positive'
+            }`}
+          >
+            {rateInfo.value}
+          </p>
+        </div>
+      </div>
       <div className="summary-divider" />
       <div className="summary-grid">
         <div>
           <p className="summary-label">本月收入</p>
-          <p className="summary-value">¥{formatCents(income)}</p>
+          <p className="summary-value summary-income-value">¥{formatCents(income)}</p>
         </div>
         <div>
           <p className="summary-label">本月支出</p>
-          <p className="summary-value">¥{formatCents(expense)}</p>
+          <p className="summary-value summary-expense-value">¥{formatCents(expense)}</p>
+        </div>
+        <div>
+          <p className="summary-label">总收入目标</p>
+          <p className="summary-value summary-income-value">
+            {totalTarget ? (
+              <>¥{formatCents(totalTarget)}<span className="summary-goal-sub">/月</span></>
+            ) : (
+              <span className="summary-goal-unset">未设置</span>
+            )}
+          </p>
+          {totalPct !== undefined && (
+            <p className="summary-goal-progress">完成 {totalPct}%</p>
+          )}
+        </div>
+        <div>
+          <p className="summary-label">副业目标</p>
+          <p className="summary-value summary-income-value">
+            {sideTarget ? (
+              <>¥{formatCents(sideTarget)}<span className="summary-goal-sub">/月</span></>
+            ) : (
+              <span className="summary-goal-unset">未设置</span>
+            )}
+          </p>
         </div>
       </div>
     </section>
   )
+}
+
+function calculateSavingsRate(
+  income: number,
+  balance: number,
+): { label: string; value: string } {
+  if (income <= 0) {
+    return { label: '收支比', value: '—' }
+  }
+  const rate = (balance / income) * 100
+  const absRate = Math.abs(rate)
+  const label = balance >= 0 ? '节省率' : '超支率'
+  if (absRate >= 999.5) {
+    return { label, value: '≥999%' }
+  }
+  const rounded = Math.round(absRate)
+  return { label, value: `${rounded}%` }
 }
 
 function formatCents(amount: number): string {

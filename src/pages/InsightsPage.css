@@ -2,6 +2,14 @@
   display: block;
 }
 
+/* 收入 / 支出文字色 — 全局兜底，确保所有挂了 income-text / expense-text 的元素都上色 */
+.insights-page .income-text {
+  color: var(--income);
+}
+.insights-page .expense-text {
+  color: var(--expense);
+}
+
 .insights-loading,
 .insights-load-error {
   display: grid;
@@ -190,6 +198,109 @@
   background: var(--expense);
 }
 
+.category-statistics-picker {
+  display: grid;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+  color: var(--ink-secondary);
+  font-size: var(--font-caption);
+}
+
+.category-statistics-picker select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.category-statistics-summary {
+  margin-bottom: var(--space-section);
+}
+
+.category-statistics-trend-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.category-statistics-trend {
+  display: grid;
+  grid-auto-columns: minmax(36px, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  gap: var(--space-xs);
+  min-height: 164px;
+  padding: var(--space-sm) 0;
+}
+
+.category-statistics-trend-point {
+  display: grid;
+  min-width: 0;
+  min-height: 150px;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  font: inherit;
+}
+
+.category-statistics-trend-point:focus-visible {
+  outline: 2px solid var(--income);
+  outline-offset: -2px;
+}
+
+.category-statistics-trend-point strong {
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.category-statistics-trend-point small {
+  font-size: var(--font-micro);
+  white-space: nowrap;
+}
+
+.category-statistics-trend-track {
+  display: flex;
+  width: 100%;
+  height: 104px;
+  align-items: end;
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.category-statistics-trend-track i {
+  display: block;
+  width: min(24px, 68%);
+  min-height: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.category-statistics-trend-track .income-fill {
+  background: var(--income);
+}
+
+.category-statistics-trend-track .expense-fill {
+  background: var(--expense);
+}
+
+.category-statistics-bills-button {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: var(--space-md);
+}
+
 .custom-range-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -264,6 +375,10 @@
   margin-top: var(--space-md);
 }
 
+.insights-summary > .expense-comparison-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .summary-metric,
 .comparison-metric {
   display: flex;
@@ -283,6 +398,10 @@
   font-size: var(--font-caption);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.insights-summary .comparison-metric-empty strong {
+  font-size: var(--font-body);
 }
 
 .analytics-card {
@@ -306,7 +425,7 @@
 }
 
 .month-trend-scroll,
-.daily-trend-scroll {
+.expense-trend-scroll {
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -481,8 +600,7 @@
   color: var(--expense);
 }
 
-.breakdown-bar-track,
-.weekly-bar-track {
+.breakdown-bar-track {
   display: block;
   overflow: hidden;
   height: 5px;
@@ -490,8 +608,7 @@
   background: var(--canvas);
 }
 
-.breakdown-bar-track b,
-.weekly-bar-track b {
+.breakdown-bar-track b {
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -506,24 +623,23 @@
   line-height: 1.5;
 }
 
-.daily-trend-chart {
+.expense-trend-chart {
   display: grid;
-  min-width: 520px;
-  height: 132px;
-  grid-template-columns: repeat(31, minmax(10px, 1fr));
+  height: 180px;
+  grid-auto-columns: minmax(32px, 1fr);
+  grid-auto-flow: column;
   align-items: end;
-  gap: 3px;
+  gap: var(--space-md);
   padding: var(--space-xs) 0 0;
 }
 
-.daily-trend-column {
+.expense-trend-point {
   display: grid;
-  min-width: 10px;
   height: 100%;
-  grid-template-rows: 1fr 16px;
+  grid-template-rows: 20px 1fr 28px;
   align-items: end;
   justify-items: center;
-  gap: var(--space-xs);
+  gap: 2px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -531,55 +647,39 @@
   cursor: pointer;
 }
 
-.daily-trend-column small {
-  font-size: var(--font-micro);
+.expense-trend-point > strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.daily-bar-track {
+.expense-trend-point small {
+  width: 100%;
+  overflow: hidden;
+  font-size: var(--font-micro);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expense-trend-track {
   display: flex;
   width: 100%;
   height: 100%;
   align-items: end;
+  justify-content: center;
   border-bottom: 1px solid var(--line);
 }
 
-.daily-bar-fill {
-  width: 100%;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-}
-
-.weekly-trend-list {
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.weekly-trend-row {
-  display: grid;
-  min-height: 44px;
-  grid-template-columns: 90px minmax(32px, 1fr) auto;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-xs) 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
-
-.weekly-trend-row > span,
-.weekly-trend-row > strong {
-  color: var(--ink);
-  font-size: var(--font-caption);
-  font-variant-numeric: tabular-nums;
-}
-
-.weekly-bar-track {
-  height: 8px;
-  background: var(--canvas);
-}
-
-.weekly-bar-track b {
+.expense-trend-track i {
+  display: block;
+  width: min(28px, 65%);
   background: var(--expense);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
 .side-income-entry {
@@ -814,7 +914,7 @@
 }
 
 .channel-metric strong {
-  color: var(--ink);
+  color: var(--income);
   font-size: var(--font-caption);
   font-variant-numeric: tabular-nums;
 }
@@ -849,13 +949,22 @@
 }
 
 .target-month-label {
-  flex: 0 0 auto;
+  display: grid;
+  width: max-content;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
 }
 
 .target-month-label input {
   width: 138px;
   padding: 0 var(--space-xs);
   font-size: var(--font-caption);
+}
+
+.target-details {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--line);
 }
 
 .target-progress {
@@ -1036,3 +1145,110 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ========== 收入分类组选择器 ========== */
+.income-group-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  padding: 0 var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+
+.income-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.income-group-chip:hover {
+  border-color: var(--primary);
+}
+
+.income-group-chip.is-selected {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+/* ========== 收入统计柱状图 ========== */
+.income-stat-chart {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-md);
+  min-height: 200px;
+}
+
+.income-stat-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: center;
+  min-height: 180px;
+  transition: transform 0.12s ease;
+}
+
+.income-stat-bar:hover {
+  transform: translateY(-1px);
+}
+
+.income-stat-bar:active {
+  transform: translateY(0);
+}
+
+.income-stat-bar-value {
+  font-size: var(--font-caption);
+  font-weight: 700;
+  color: var(--income);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.income-stat-bar-track {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 32px;
+  min-height: 100px;
+  background: var(--surface-elevated);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.income-stat-bar-fill {
+  width: 100%;
+  background: linear-gradient(180deg, var(--income) 0%, color-mix(in srgb, var(--income) 55%, #000) 100%);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  min-height: 3px;
+  transition: height 0.3s ease;
+}
+
+.income-stat-bar-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--text-subtle);
+  line-height: 1.3;
+}
+

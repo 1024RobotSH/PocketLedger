@@ -37,7 +37,7 @@ describe('backupService', () => {
       recordBackupAt: true,
     })
 
-    expect(JSON.parse(json)).toMatchObject({ app: 'Pocket Ledger', schemaVersion: 1 })
+    expect(JSON.parse(json)).toMatchObject({ app: 'Pocket Ledger', schemaVersion: 5 })
     expect(backup.transactions).toHaveLength(1)
     expect(backup.transactions[0].deletedAt).toBeTruthy()
     expect((await db.settings.get('lastBackupAt'))?.value).toBe(backup.exportedAt)
@@ -112,7 +112,7 @@ describe('backupService', () => {
   it('rejects invalid relations and future schema versions', () => {
     const base = {
       app: 'Pocket Ledger',
-      schemaVersion: 2,
+      schemaVersion: 6,
       exportedAt: new Date().toISOString(),
       transactions: [],
       categories: [],
@@ -125,7 +125,7 @@ describe('backupService', () => {
     expect(() =>
       parseBackup({
         ...base,
-        schemaVersion: 1,
+        schemaVersion: 5,
         transactions: [createTransaction({ categoryId: 'missing-category' })],
       }),
     ).toThrow('分类不存在')
@@ -152,13 +152,139 @@ describe('backupService', () => {
     }
 
     const migrated = parseBackup(legacy)
-    expect(migrated.schemaVersion).toBe(1)
+    expect(migrated.schemaVersion).toBe(5)
     expect(migrated.incomeTargets).toEqual([])
     expect(migrated.settings).toEqual([])
     expect(migrated.categories[0]).toMatchObject({
       isActive: true,
       isDefault: false,
     })
+  })
+
+  it('migrates version-one categories into groups and preserves their ids', async () => {
+    const { backup } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+    const legacy = {
+      ...backup,
+      schemaVersion: 1,
+      categories: backup.categories.map((category) => {
+        const legacyCategory: Record<string, unknown> = { ...category }
+        delete legacyCategory.incomeGroup
+        if (category.id === 'wechat-traffic') {
+          legacyCategory.name = '平台流量收益'
+        }
+        return legacyCategory
+      }),
+    }
+
+    const migrated = parseBackup(legacy)
+    expect(migrated.categories.find(({ id }) => id === 'wechat-traffic'))
+      .toMatchObject({
+        id: 'wechat-traffic',
+        name: '流量主',
+        incomeGroup: 'wechat',
+      })
+    expect(migrated.categories.find(({ id }) => id === 'income-rent'))
+      .toMatchObject({ incomeGroup: 'basic' })
+    expect(migrated.categories.find(({ id }) => id === 'zhihu-appreciation'))
+      .toMatchObject({ incomeGroup: 'zhihu', sourceId: 'zhihu' })
+    expect(migrated.incomeSources.find(({ id }) => id === 'other')).toBeDefined()
+  })
+
+  it('renames and reorders the former other expense category in version-three backups', async () => {
+    const { backup } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+    const legacy = {
+      ...backup,
+      schemaVersion: 3,
+      categories: backup.categories.map((category) =>
+        category.id === 'expense-other'
+          ? { ...category, name: '其他', icon: '✨', sortOrder: 11 }
+          : category,
+      ),
+    }
+
+    const migrated = parseBackup(legacy)
+    const expenses = migrated.categories
+      .filter(({ type }) => type === 'expense')
+      .sort((left, right) => left.sortOrder - right.sortOrder)
+
+    expect(expenses[4]).toMatchObject({
+      id: 'expense-other',
+      name: '培训',
+      icon: '🏫',
+    })
+  })
+
+  it('renames the expense category in version-four backups', async () => {
+    const { backup } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+    const legacy = {
+      ...backup,
+      schemaVersion: 4,
+      categories: backup.categories.map((category) =>
+        category.id === 'expense-other'
+          ? { ...category, name: '培训机构' }
+          : category,
+      ),
+    }
+
+    const migrated = parseBackup(legacy)
+    expect(migrated.categories.find(({ id }) => id === 'expense-other'))
+      .toMatchObject({ name: '培训' })
+  })
+
+  it('removes obsolete other-income defaults but retains linked history as inactive', async () => {
+    const { backup } = await createBackup(
+      new BackupRepository(db),
+      { recordBackupAt: false },
+    )
+    const timestamp = new Date().toISOString()
+    const obsoleteCategories = [
+      ['income-part-time', '兼职', null],
+      ['income-other', '其他收入', null],
+      ['wechat-other', '其他', 'wechat'],
+      ['zhihu-platform-other', '平台其他收益', 'zhihu'],
+      ['zhihu-other', '其他', 'zhihu'],
+    ].map(([id, name, sourceId], sortOrder) => ({
+      id,
+      name,
+      type: 'income',
+      sourceId,
+      incomeGroup: 'other',
+      icon: '✨',
+      color: '#16A34A',
+      sortOrder,
+      isDefault: true,
+      isActive: true,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }))
+    const legacyBill = createTransaction({
+      id: 'legacy-other-income',
+      type: 'income',
+      categoryId: 'wechat-other',
+      incomeSourceId: 'wechat',
+    })
+    const migrated = parseBackup({
+      ...backup,
+      schemaVersion: 2,
+      categories: [...backup.categories, ...obsoleteCategories],
+      transactions: [legacyBill],
+    })
+
+    expect(
+      migrated.categories.some(({ id }) => id === 'income-part-time'),
+    ).toBe(false)
+    expect(migrated.categories.find(({ id }) => id === 'wechat-other'))
+      .toMatchObject({ isActive: false })
+    expect(migrated.transactions).toContainEqual(legacyBill)
   })
 
   it('rolls back all table replacements if a database write fails', async () => {
@@ -203,6 +329,7 @@ describe('backupService', () => {
           name: '餐饮',
           type: 'expense',
           sourceId: null,
+          incomeGroup: null,
           icon: '🍜',
           color: '#DC2626',
           sortOrder: 0,

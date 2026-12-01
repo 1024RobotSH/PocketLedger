@@ -10,6 +10,7 @@ import { TransactionRepository } from '../../repositories/transactionRepository'
 import {
   getIncomeTargetHistory,
   getIncomeTargetProgress,
+  getCategoryStatistics,
   getOverviewStatistics,
   getSideIncomeStatistics,
   resolveStatisticsPeriod,
@@ -177,6 +178,87 @@ describe('statisticsService', () => {
       .toEqual({ date: '2026-01-14', amount: 5000 })
   })
 
+  it('calculates a category share, previous-period change, and daily trend', async () => {
+    await addTransaction({
+      id: 'food-previous-week',
+      amount: 1000,
+      transactionDate: '2026-01-05',
+    })
+    await addTransaction({
+      id: 'food-monday',
+      amount: 2000,
+      transactionDate: '2026-01-12',
+    })
+    await addTransaction({
+      id: 'food-tuesday',
+      amount: 3000,
+      transactionDate: '2026-01-13',
+    })
+    await addTransaction({
+      id: 'transport-current-week',
+      amount: 5000,
+      categoryId: 'expense-transport',
+      transactionDate: '2026-01-14',
+    })
+    await addTransaction({
+      id: 'deleted-food',
+      amount: 9000,
+      transactionDate: '2026-01-14',
+    })
+    await db.transactions.update('deleted-food', {
+      deletedAt: new Date().toISOString(),
+    })
+
+    const category = await getCategoryStatistics(
+      'expense-food',
+      'week',
+      undefined,
+      repositories,
+      new Date(2026, 0, 15, 12),
+    )
+
+    expect(category).toMatchObject({
+      total: 5000,
+      count: 2,
+      share: 50,
+      averageAmount: 2500,
+      previousTotal: 1000,
+      changeRate: 400,
+      trendGranularity: 'day',
+    })
+    expect(category?.dailyAverage).toBe(5000 / 7)
+    expect(category?.trend).toHaveLength(7)
+    expect(category?.trend.slice(0, 2)).toMatchObject([
+      { label: '01-12', amount: 2000 },
+      { label: '01-13', amount: 3000 },
+    ])
+  })
+
+  it('uses monthly buckets for yearly views and weekly buckets for longer custom ranges', async () => {
+    const year = await getCategoryStatistics(
+      'expense-food',
+      'year',
+      undefined,
+      repositories,
+      new Date(2026, 11, 15, 12),
+    )
+    const custom = await getCategoryStatistics(
+      'expense-food',
+      'custom',
+      { startDate: '2026-10-01', endDate: '2026-11-09' },
+      repositories,
+      new Date(2026, 11, 15, 12),
+    )
+
+    expect(year?.trendGranularity).toBe('month')
+    expect(year?.trend).toHaveLength(12)
+    expect(custom?.trendGranularity).toBe('week')
+    expect(custom?.trend[0]).toMatchObject({
+      startDate: '2026-10-01',
+      endDate: '2026-10-04',
+    })
+  })
+
   it('returns undefined comparisons for zero denominators and assigns ISO week across years', async () => {
     await addTransaction({
       id: 'first-week-expense',
@@ -222,6 +304,73 @@ describe('statisticsService', () => {
       weekNumber: 53,
       label: '12-28 当周',
       amount: 2700,
+    })
+  })
+
+  it('builds ten-day monthly buckets and all twelve yearly expense buckets', async () => {
+    await addTransaction({
+      id: 'expense-first-ten-day',
+      amount: 1000,
+      transactionDate: '2026-02-10',
+    })
+    await addTransaction({
+      id: 'expense-second-ten-day',
+      amount: 2500,
+      transactionDate: '2026-02-11',
+    })
+    await addTransaction({
+      id: 'expense-last-ten-day',
+      amount: 4500,
+      transactionDate: '2026-02-28',
+    })
+
+    const monthly = await getOverviewStatistics(
+      'current-month',
+      undefined,
+      repositories,
+      new Date(2026, 1, 12, 12),
+    )
+    const yearly = await getOverviewStatistics(
+      'year',
+      undefined,
+      repositories,
+      new Date(2026, 1, 12, 12),
+    )
+
+    expect(monthly.tenDayExpenseTrend).toEqual([
+      {
+        label: '1-10日',
+        startDate: '2026-02-01',
+        endDate: '2026-02-10',
+        amount: 1000,
+      },
+      {
+        label: '11-20日',
+        startDate: '2026-02-11',
+        endDate: '2026-02-20',
+        amount: 2500,
+      },
+      {
+        label: '21-28日',
+        startDate: '2026-02-21',
+        endDate: '2026-02-28',
+        amount: 4500,
+      },
+    ])
+    expect(yearly.yearlyExpenseTrend).toHaveLength(12)
+    expect(yearly.yearlyExpenseTrend[0]).toMatchObject({
+      label: '1月',
+      amount: 0,
+    })
+    expect(yearly.yearlyExpenseTrend[1]).toMatchObject({
+      label: '2月',
+      amount: 8000,
+      startDate: '2026-02-01',
+      endDate: '2026-02-28',
+    })
+    expect(yearly.yearlyExpenseTrend[11]).toMatchObject({
+      label: '12月',
+      amount: 0,
     })
   })
 
@@ -273,6 +422,31 @@ describe('statisticsService', () => {
       periodAmount: 12000,
       categories: [{ id: 'wechat-traffic', amount: 12000, share: 100 }],
     })
+    expect(side.incomeCategories).toMatchObject([
+      { id: 'wechat-traffic', amount: 12000, count: 1 },
+      { id: 'income-salary', amount: 100000, count: 1 },
+    ])
+    const salaryStatistics = await getCategoryStatistics(
+      'income-salary',
+      'current-month',
+      undefined,
+      repositories,
+      new Date(2026, 0, 15, 12),
+    )
+    expect(salaryStatistics).toMatchObject({
+      total: 100000,
+      count: 1,
+      share: (100000 / 112000) * 100,
+      category: { type: 'income', sourceId: null },
+    })
+    const channelCategory = await getCategoryStatistics(
+      'wechat-traffic',
+      'current-month',
+      undefined,
+      repositories,
+      new Date(2026, 0, 15, 12),
+    )
+    expect(channelCategory?.sourceName).toBe('微信公众号')
 
     const dailySide = await getSideIncomeStatistics(
       'day',

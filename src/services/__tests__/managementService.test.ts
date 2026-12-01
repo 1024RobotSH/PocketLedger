@@ -32,6 +32,7 @@ describe('ManagementService', () => {
       name: '  宠物  ',
       type: 'expense',
       sourceId: null,
+      incomeGroup: null,
       icon: '🐈',
       color: '#123abc',
     })
@@ -48,6 +49,7 @@ describe('ManagementService', () => {
         name: '宠物',
         type: 'expense',
         sourceId: null,
+        incomeGroup: null,
         icon: '🐕',
         color: '#123456',
       }),
@@ -57,6 +59,7 @@ describe('ManagementService', () => {
         name: '无效颜色',
         type: 'expense',
         sourceId: null,
+        incomeGroup: null,
         icon: '❌',
         color: 'red',
       }),
@@ -67,6 +70,7 @@ describe('ManagementService', () => {
         name: '宠物日常',
         type: category.type,
         sourceId: category.sourceId ?? null,
+        incomeGroup: category.incomeGroup,
         icon: category.icon,
         color: category.color,
       },
@@ -90,8 +94,13 @@ describe('ManagementService', () => {
       name: '创作收入',
       type: 'income',
       sourceId: source.id,
+      incomeGroup: 'other',
       icon: '🪙',
       color: '#0066CC',
+    })
+    expect(incomeCategory).toMatchObject({
+      incomeGroup: 'other',
+      sourceId: source.id,
     })
     await management.setIncomeSourceActive(source.id, false)
     await expect(
@@ -147,6 +156,7 @@ describe('ManagementService', () => {
       name: '知乎收入备用',
       type: 'income',
       sourceId: 'zhihu',
+      incomeGroup: 'zhihu',
       icon: '📚',
       color: '#2563EB',
     })
@@ -203,6 +213,7 @@ describe('ManagementService', () => {
       name: '平台打赏',
       type: 'income',
       sourceId: source.id,
+      incomeGroup: 'other',
       icon: '🎁',
       color: '#8844CC',
     })
@@ -221,9 +232,24 @@ describe('ManagementService', () => {
         incomeSourceId: source.id,
       }),
     )
+    const retiredDefault = await db.categories.get('income-investment')
+    if (!retiredDefault) throw new Error('默认收入分类缺失')
+    await db.categories.put({
+      ...retiredDefault,
+      id: 'income-part-time',
+      name: '兼职',
+      isActive: false,
+    })
+    await db.transactions.put(
+      makeTransaction({
+        id: 'retired-default-history',
+        type: 'income',
+        categoryId: 'income-part-time',
+      }),
+    )
 
     await management.restoreDefaults()
-    expect(await db.transactions.count()).toBe(1)
+    expect(await db.transactions.count()).toBe(2)
     expect(await db.categories.get(disposable.id)).toBeUndefined()
     expect(await db.categories.get(customCategory.id)).toMatchObject({
       name: '平台打赏',
@@ -236,6 +262,11 @@ describe('ManagementService', () => {
     expect(await db.categories.get('expense-food')).toMatchObject({
       name: '餐饮',
       isActive: true,
+    })
+    expect(await db.categories.get('income-part-time')).toMatchObject({
+      name: '兼职',
+      isActive: false,
+      isDefault: true,
     })
   })
 
@@ -253,6 +284,7 @@ describe('ManagementService', () => {
           name: '平台流量收益',
           type: 'income',
           sourceId: 'zhihu',
+          incomeGroup: 'wechat',
           icon: '📊',
           color: '#15803D',
         },
@@ -267,6 +299,7 @@ function categoryDraft(name: string): CategoryDraft {
     name,
     type: 'expense',
     sourceId: null,
+    incomeGroup: null,
     icon: '🏷️',
     color: '#6B7280',
   }

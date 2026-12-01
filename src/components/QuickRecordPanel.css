@@ -234,6 +234,12 @@
   white-space: nowrap;
 }
 
+.category-choice-scope {
+  color: var(--ink-secondary);
+  font-size: 9px;
+  line-height: 1;
+}
+
 .record-date-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1,25 +1,69 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowDown,
   ArrowUp,
+  MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
   Trash2,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import type { Category, TransactionType } from '../database/types'
+import type {
+  Category,
+  IncomeCategoryGroup,
+  TransactionType,
+} from '../database/types'
 import {
   ManagementService,
   type CategoryDraft,
   type ManagedCategory,
   type ManagedIncomeSource,
 } from '../services/managementService'
+import { compareIncomeCategories } from '../repositories/categoryRepository'
 import { categoryIcon } from '../utils/categoryIcon'
 import './ManagementPage.css'
 
 const management = new ManagementService()
+
+type CategoryTileTone = 'one' | 'two' | 'three' | 'four'
+
+const incomeCategoryGroupTones: Record<
+  IncomeCategoryGroup,
+  CategoryTileTone
+> = {
+  basic: 'one',
+  wechat: 'two',
+  zhihu: 'three',
+  other: 'four',
+}
+
+const categoryTileTones: CategoryTileTone[] = ['one', 'two', 'three']
+const incomeGroupOptions: Array<{
+  value: IncomeCategoryGroup
+  label: string
+}> = [
+  { value: 'basic', label: '基础收入' },
+  { value: 'wechat', label: '公众号' },
+  { value: 'zhihu', label: '知乎平台' },
+  { value: 'other', label: '其他收入' },
+]
+const incomeGroupLabels: Record<IncomeCategoryGroup, string> = {
+  basic: '基础收入',
+  wechat: '公众号',
+  zhihu: '知乎平台',
+  other: '其他收入',
+}
+
+function getCategoryTileTone(category: Category, index: number): CategoryTileTone {
+  if (category.type === 'expense') {
+    return categoryTileTones[
+      Math.floor(index / 3) % categoryTileTones.length
+    ]
+  }
+  return incomeCategoryGroupTones[category.incomeGroup ?? 'other']
+}
 
 interface CategoryManagementPageProps {
   showEmoji: boolean
@@ -29,6 +73,7 @@ const emptyDraft: CategoryDraft = {
   name: '',
   type: 'expense',
   sourceId: null,
+  incomeGroup: null,
   icon: '🏷️',
   color: '#6B7280',
 }
@@ -37,12 +82,17 @@ export function CategoryManagementPage({
   showEmoji,
 }: CategoryManagementPageProps) {
   const navigate = useNavigate()
+  const categoryFormRef = useRef<HTMLFormElement>(null)
+  const categoryDetailsRef = useRef<HTMLElement>(null)
   const [categories, setCategories] = useState<ManagedCategory[]>([])
   const [sources, setSources] = useState<ManagedIncomeSource[]>([])
   const [type, setType] = useState<TransactionType>('expense')
-  const [sourceFilter, setSourceFilter] = useState('all')
+  const [incomeGroupFilter, setIncomeGroupFilter] = useState<
+    'all' | IncomeCategoryGroup
+  >('all')
   const [draft, setDraft] = useState<CategoryDraft>(emptyDraft)
   const [editingId, setEditingId] = useState<string>()
+  const [detailsCategoryId, setDetailsCategoryId] = useState<string>()
   const [formOpen, setFormOpen] = useState(false)
   const [migrationTargets, setMigrationTargets] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
@@ -84,32 +134,81 @@ export function CategoryManagementPage({
   const visibleCategories = categories
     .filter((category) => {
       if (category.type !== type) return false
-      if (type !== 'income' || sourceFilter === 'all') return true
-      return (
-        (category.sourceId ?? null) ===
-        (sourceFilter === 'general' ? null : sourceFilter)
-      )
+      if (type !== 'income' || incomeGroupFilter === 'all') return true
+      return category.incomeGroup === incomeGroupFilter
     })
     .sort((left, right) => {
-      if (type === 'income' && sourceFilter === 'all') {
-        const groupOrder = (category: Category) => {
-          if (category.sourceId == null) return -1
-          return sources.findIndex((source) => source.id === category.sourceId)
-        }
-        const orderDifference = groupOrder(left) - groupOrder(right)
-        if (orderDifference !== 0) return orderDifference
+      if (type === 'income') {
+        return compareIncomeCategories(left, right, sources)
       }
       return left.sortOrder - right.sortOrder || left.id.localeCompare(right.id)
     })
 
+  const selectedCategory = visibleCategories.find(
+    (category) => category.id === detailsCategoryId,
+  )
+  const selectedCategoryId = selectedCategory?.id
+
+  useEffect(() => {
+    if (formOpen) {
+      categoryFormRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }
+  }, [editingId, formOpen])
+
+  useEffect(() => {
+    if (selectedCategoryId) {
+      categoryDetailsRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    }
+  }, [selectedCategoryId])
+
+  const selectedSiblings = selectedCategory
+    ? visibleCategories.filter(
+        (category) =>
+          category.type === selectedCategory.type &&
+          (category.sourceId ?? null) === (selectedCategory.sourceId ?? null) &&
+          (category.type !== 'income' ||
+            category.incomeGroup === selectedCategory.incomeGroup),
+      )
+    : []
+  const selectedSiblingIndex = selectedCategory
+    ? selectedSiblings.findIndex(
+        (category) => category.id === selectedCategory.id,
+      )
+    : -1
+  const migrationOptions = selectedCategory
+    ? categories.filter((target) => {
+        if (
+          target.id === selectedCategory.id ||
+          target.type !== selectedCategory.type ||
+          !target.isActive
+        ) {
+          return false
+        }
+        return (
+          selectedCategory.type !== 'income' ||
+          target.sourceId == null ||
+          target.sourceId === (selectedCategory.sourceId ?? null)
+        )
+      })
+    : []
+
   const beginCreate = () => {
     setEditingId(undefined)
+    setDetailsCategoryId(undefined)
     setDraft({
       ...emptyDraft,
       type,
-      sourceId:
-        type === 'income' && sourceFilter !== 'all' && sourceFilter !== 'general'
-          ? sourceFilter
+      incomeGroup:
+        type === 'income'
+          ? incomeGroupFilter === 'all'
+            ? 'other'
+            : incomeGroupFilter
           : null,
     })
     setError('')
@@ -118,10 +217,12 @@ export function CategoryManagementPage({
 
   const beginEdit = (category: Category) => {
     setEditingId(category.id)
+    setDetailsCategoryId(undefined)
     setDraft({
       name: category.name,
       type: category.type,
       sourceId: category.sourceId ?? null,
+      incomeGroup: category.incomeGroup,
       icon: category.icon,
       color: category.color,
     })
@@ -213,7 +314,8 @@ export function CategoryManagementPage({
       () => management.restoreDefaults(),
       '默认分类与渠道已恢复',
     )
-    setSourceFilter('all')
+    setIncomeGroupFilter('all')
+    setDetailsCategoryId(undefined)
   }
 
   return (
@@ -239,7 +341,8 @@ export function CategoryManagementPage({
           className={type === 'expense' ? 'is-selected' : ''}
           onClick={() => {
             setType('expense')
-            setSourceFilter('all')
+            setIncomeGroupFilter('all')
+            setDetailsCategoryId(undefined)
             closeForm()
           }}
           type="button"
@@ -251,7 +354,8 @@ export function CategoryManagementPage({
           className={type === 'income' ? 'is-selected' : ''}
           onClick={() => {
             setType('income')
-            setSourceFilter('all')
+            setIncomeGroupFilter('all')
+            setDetailsCategoryId(undefined)
             closeForm()
           }}
           type="button"
@@ -264,14 +368,18 @@ export function CategoryManagementPage({
         <label className="management-filter">
           分类范围
           <select
-            onChange={(event) => setSourceFilter(event.currentTarget.value)}
-            value={sourceFilter}
+            onChange={(event) => {
+              setIncomeGroupFilter(
+                event.currentTarget.value as 'all' | IncomeCategoryGroup,
+              )
+              setDetailsCategoryId(undefined)
+            }}
+            value={incomeGroupFilter}
           >
-            <option value="all">全部收入分类</option>
-            <option value="general">通用收入分类</option>
-            {sources.map((source) => (
-              <option key={source.id} value={source.id}>
-                {source.name}{source.isActive ? '' : '（已停用）'}
+            <option value="all">全部收入</option>
+            {incomeGroupOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -293,9 +401,16 @@ export function CategoryManagementPage({
           添加
         </button>
       </div>
+      <p className="management-category-hint">
+        点击分类进行编辑，更多操作可在右上角菜单中查看
+      </p>
 
       {formOpen && (
-        <form className="card management-form" onSubmit={(event) => void handleSave(event)}>
+        <form
+          className="card management-form"
+          onSubmit={(event) => void handleSave(event)}
+          ref={categoryFormRef}
+        >
           <h2>{editingId ? '编辑分类' : '添加分类'}</h2>
           <label>
             分类名称
@@ -311,23 +426,42 @@ export function CategoryManagementPage({
             />
           </label>
           {draft.type === 'income' && (
-            <label>
-              收入范围
-              <select
-                onChange={(event) => {
-                  const sourceId = event.currentTarget.value || null
-                  setDraft((current) => ({ ...current, sourceId }))
-                }}
-                value={draft.sourceId ?? ''}
-              >
-                <option value="">通用收入分类</option>
-                {sources.map((source) => (
-                  <option key={source.id} value={source.id}>
-                    {source.name}{source.isActive ? '' : '（已停用）'}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <>
+              <label>
+                分类组
+                <select
+                  onChange={(event) => {
+                    const incomeGroup = event.currentTarget
+                      .value as IncomeCategoryGroup
+                    setDraft((current) => ({ ...current, incomeGroup }))
+                  }}
+                  value={draft.incomeGroup ?? 'other'}
+                >
+                  {incomeGroupOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                适用收入渠道
+                <select
+                  onChange={(event) => {
+                    const sourceId = event.currentTarget.value || null
+                    setDraft((current) => ({ ...current, sourceId }))
+                  }}
+                  value={draft.sourceId ?? ''}
+                >
+                  <option value="">全部渠道</option>
+                  {sources.map((source) => (
+                    <option key={source.id} value={source.id}>
+                      {source.name}{source.isActive ? '' : '（已停用）'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
           )}
           <div className="management-form-grid">
             <label>
@@ -375,154 +509,189 @@ export function CategoryManagementPage({
       ) : visibleCategories.length === 0 ? (
         <section className="card management-empty">还没有此范围的分类</section>
       ) : (
-        <div className="management-items">
-          {visibleCategories.map((category) => {
-            const siblings = visibleCategories.filter(
-              (item) =>
-                item.type === category.type &&
-                (item.sourceId ?? null) === (category.sourceId ?? null),
-            )
-            const siblingIndex = siblings.findIndex(
-              (item) => item.id === category.id,
-            )
-            const migrationOptions = categories.filter(
-              (target) =>
-                target.id !== category.id &&
-                target.type === category.type &&
-                target.isActive,
-            )
-            const categorySource = sources.find(
-              (source) => source.id === category.sourceId,
-            )
+        <div className="management-category-items">
+          {visibleCategories.map((category, index) => {
             return (
               <article
-                className={`card management-item${category.isActive ? '' : ' is-inactive'}`}
+                className={`card management-category-tile${category.isActive ? '' : ' is-inactive'}`}
+                data-category-type={category.type}
+                data-category-tone={getCategoryTileTone(category, index)}
                 key={category.id}
               >
-                <span
-                  className={`management-item-icon ${category.type}`}
-                  style={{ color: category.color }}
+                <button
+                  aria-label={`编辑分类${category.name}`}
+                  className="management-category-open"
+                  disabled={busy}
+                  onClick={() => beginEdit(category)}
+                  type="button"
                 >
-                  {categoryIcon(category.id, category.icon, showEmoji, 20)}
-                </span>
-                <div className="management-item-content">
+                  <span
+                    className={`management-category-icon ${category.type}`}
+                    style={{ color: category.color }}
+                  >
+                    {categoryIcon(category.id, category.icon, showEmoji, 22)}
+                  </span>
                   <strong>{category.name}</strong>
                   <small>
                     {category.type === 'expense'
-                      ? '支出分类'
-                      : categorySource?.name ?? '通用收入'}
-                    {' · '}{category.transactionCount} 笔关联账单
+                      ? `${category.transactionCount} 笔`
+                      : incomeGroupLabels[category.incomeGroup ?? 'other']}
                     {!category.isActive && ' · 已停用'}
                   </small>
-                  {category.transactionCount > 0 && (
-                    <small className="management-history-hint">
-                      有历史账单，停用不会影响历史记录
-                    </small>
+                  {category.type === 'income' && (
+                    <small>{category.transactionCount} 笔</small>
                   )}
-                </div>
-                <div className="management-item-actions">
-                  <button
-                    aria-label={`上移${category.name}`}
-                    className="management-icon-button"
-                    disabled={busy || siblingIndex === 0}
-                    onClick={() =>
-                      void runAction(
-                        () => management.moveCategory(category.id, -1),
-                        '分类顺序已更新',
-                      )
-                    }
-
-                    type="button"
-                  >
-                    <ArrowUp size={17} aria-hidden="true" />
-                  </button>
-                  <button
-                    aria-label={`下移${category.name}`}
-                    className="management-icon-button"
-                    disabled={busy || siblingIndex === siblings.length - 1}
-                    onClick={() =>
-                      void runAction(
-                        () => management.moveCategory(category.id, 1),
-                        '分类顺序已更新',
-                      )
-                    }
-
-                    type="button"
-                  >
-                    <ArrowDown size={17} aria-hidden="true" />
-                  </button>
-                  <button
-                    aria-label={`编辑${category.name}`}
-                    className="management-icon-button"
-                    disabled={busy}
-                    onClick={() => beginEdit(category)}
-                    type="button"
-                  >
-                    <Pencil size={17} aria-hidden="true" />
-                  </button>
-                  <button
-                    aria-pressed={!category.isActive}
-                    className={`management-status-button${category.isActive ? '' : ' is-active'}`}
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        () => management.setCategoryActive(category.id, !category.isActive),
-                        category.isActive ? '分类已停用' : '分类已启用',
-                      )
-                    }
-                    type="button"
-                  >
-                    {category.isActive ? '停用' : '启用'}
-                  </button>
-                </div>
-                {category.transactionCount === 0 ? (
-                  <button
-                    aria-label={`删除${category.name}`}
-                    className="management-delete-button"
-                    disabled={busy}
-                    onClick={() => void handleDelete(category)}
-                    type="button"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                    删除
-                  </button>
-                ) : (
-                  <div className="management-migration">
-                    <label>
-                      迁移到
-                      <select
-                        aria-label={`${category.name}历史账单迁移目标`}
-                        onChange={(event) => {
-                          const targetId = event.currentTarget.value
-                          setMigrationTargets((current) => ({
-                            ...current,
-                            [category.id]: targetId,
-                          }))
-                        }}
-                        value={migrationTargets[category.id] ?? ''}
-                      >
-                        <option value="">选择同类型分类</option>
-                        {migrationOptions.map((target) => (
-                          <option key={target.id} value={target.id}>
-                            {target.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      className="management-migrate-button"
-                      disabled={busy || migrationOptions.length === 0}
-                      onClick={() => void handleMigrate(category)}
-                      type="button"
-                    >
-                      迁移并删除
-                    </button>
-                  </div>
-                )}
+                </button>
+                <button
+                  aria-expanded={detailsCategoryId === category.id}
+                  aria-label={`更多操作：${category.name}`}
+                  className="management-category-more"
+                  disabled={busy}
+                  onClick={() =>
+                    setDetailsCategoryId((current) =>
+                      current === category.id ? undefined : category.id,
+                    )
+                  }
+                  type="button"
+                >
+                  <MoreHorizontal size={19} aria-hidden="true" />
+                </button>
               </article>
             )
           })}
         </div>
+      )}
+
+      {selectedCategory && (
+        <section
+          aria-labelledby="category-details-title"
+          className="card management-category-details"
+          ref={categoryDetailsRef}
+        >
+          <div className="management-category-details-heading">
+            <div>
+              <h3 id="category-details-title">{selectedCategory.name}</h3>
+              <small>
+                {selectedCategory.transactionCount} 笔关联账单
+                {!selectedCategory.isActive && ' · 已停用'}
+              </small>
+            </div>
+            <button
+              className="secondary-button"
+              onClick={() => setDetailsCategoryId(undefined)}
+              type="button"
+            >
+              收起
+            </button>
+          </div>
+          {selectedCategory.transactionCount > 0 && (
+            <p className="management-category-history-hint">
+              停用不会影响历史账单；迁移后会删除此分类。
+            </p>
+          )}
+          <div className="management-category-actions">
+            <button
+              className="secondary-button"
+              disabled={busy || selectedSiblingIndex === 0}
+              onClick={() =>
+                void runAction(
+                  () => management.moveCategory(selectedCategory.id, -1),
+                  '分类顺序已更新',
+                )
+              }
+              type="button"
+            >
+              <ArrowUp size={16} aria-hidden="true" />
+              上移
+            </button>
+            <button
+              className="secondary-button"
+              disabled={
+                busy || selectedSiblingIndex === selectedSiblings.length - 1
+              }
+              onClick={() =>
+                void runAction(
+                  () => management.moveCategory(selectedCategory.id, 1),
+                  '分类顺序已更新',
+                )
+              }
+              type="button"
+            >
+              <ArrowDown size={16} aria-hidden="true" />
+              下移
+            </button>
+            <button
+              className="secondary-button"
+              disabled={busy}
+              onClick={() => beginEdit(selectedCategory)}
+              type="button"
+            >
+              <Pencil size={16} aria-hidden="true" />
+              编辑分类
+            </button>
+            <button
+              aria-pressed={!selectedCategory.isActive}
+              className="secondary-button"
+              disabled={busy}
+              onClick={() =>
+                void runAction(
+                  () =>
+                    management.setCategoryActive(
+                      selectedCategory.id,
+                      !selectedCategory.isActive,
+                    ),
+                  selectedCategory.isActive ? '分类已停用' : '分类已启用',
+                )
+              }
+              type="button"
+            >
+              {selectedCategory.isActive ? '停用' : '启用'}
+            </button>
+          </div>
+          {selectedCategory.transactionCount === 0 ? (
+            <button
+              className="management-category-delete"
+              disabled={busy}
+              onClick={() => void handleDelete(selectedCategory)}
+              type="button"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              删除分类
+            </button>
+          ) : (
+            <div className="management-category-migration">
+              <label>
+                迁移历史账单到
+                <select
+                  aria-label={`${selectedCategory.name}历史账单迁移目标`}
+                  onChange={(event) => {
+                    const targetId = event.currentTarget.value
+                    setMigrationTargets((current) => ({
+                      ...current,
+                      [selectedCategory.id]: targetId,
+                    }))
+                  }}
+                  value={migrationTargets[selectedCategory.id] ?? ''}
+                >
+                  <option value="">选择兼容分类</option>
+                  {migrationOptions.map((target) => (
+                    <option key={target.id} value={target.id}>
+                      {target.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="management-migrate-button"
+                disabled={busy || migrationOptions.length === 0}
+                onClick={() => void handleMigrate(selectedCategory)}
+                type="button"
+              >
+                迁移并删除
+              </button>
+            </div>
+          )}
+        </section>
       )}
 
       <section className="card management-reset">

@@ -33,6 +33,8 @@ colors:
   tint-red-dark: "#3B1616"
   tint-blue: "#DBEAFE"
   tint-blue-dark: "#152640"
+  tint-purple: "#EDE9FE"
+  tint-purple-dark: "#2E2445"
   warning-bg: "#FEF3C7"
   warning-bg-dark: "#3A2E10"
   warning-ink: "#92400E"
@@ -122,6 +124,25 @@ components:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.card}"
     padding: 14px 16px
+  expense-category-tile:
+    backgroundPalette:
+      - "color-mix(in srgb, {colors.tint-red} 36%, {colors.surface})"
+      - "color-mix(in srgb, {colors.warning-bg} 34%, {colors.surface})"
+      - "color-mix(in srgb, {colors.tint-blue} 36%, {colors.surface})"
+    rounded: "{rounded.card}"
+    minHeight: 88px
+  income-category-tile:
+    backgroundPalette:
+      - group: "基础收入"
+        color: "color-mix(in srgb, {colors.tint-green} 36%, {colors.surface})"
+      - group: "公众号"
+        color: "color-mix(in srgb, {colors.tint-blue} 34%, {colors.surface})"
+      - group: "知乎平台"
+        color: "color-mix(in srgb, {colors.warning-bg} 34%, {colors.surface})"
+      - group: "其他收入"
+        color: "color-mix(in srgb, {colors.tint-purple} 34%, {colors.surface})"
+    rounded: "{rounded.card}"
+    minHeight: 88px
   summary:
     background: "linear-gradient(135deg, {colors.primary}, {colors.primary-dark})"
     background-dark: "linear-gradient(135deg, {colors.brand-deep}, {colors.primary})"
@@ -232,6 +253,7 @@ components:
 | `{colors.tint-green}` | `#DCFCE7` | `#14361F` | 正向提示底、选中分类底 |
 | `{colors.tint-red}` | `#FEE2E2` | `#3B1616` | 负向提示底 |
 | `{colors.tint-blue}` | `#DBEAFE` | `#152640` | 信息类入口底 |
+| `{colors.tint-purple}` | `#EDE9FE` | `#2E2445` | 其他收入分类组卡片底 |
 | `{colors.warning-bg}` / `{colors.warning-ink}` | `#FEF3C7` / `#92400E` | `#3A2E10` / `#FCD34D` | 备份提醒、危险操作提示 |
 | `{colors.stage}` | `#EEF0F3` | `#EEF0F3` | 设计稿展示台底色，仅用于设计稿外壳，不用于产品界面 |
 
@@ -242,6 +264,7 @@ components:
 - 公众号绿、知乎蓝在所有统计页面含义一致，禁止一个页面换色。
 - 金额必须带符号：收入 `+`、支出 `-`，颜色与符号双重编码（兼顾色觉障碍）。
 - 图表数据系列必须引用令牌，**禁止写死十六进制**——否则深色模式下图表不会跟随切换。
+- 分类统计详情使用横向可滚动的日 / 周 / 月柱状趋势；柱形可点击查看对应账单，空数据、单日周期和深色模式均需提供清晰状态。
 - 结余卡渐变浅色用 `{colors.primary}` → `{colors.primary-dark}`，深色用 `{colors.brand-deep}` → `{colors.primary}`，保证白字对比度。
 - APP 图标渐变用 `{colors.brand-deep}` → `{colors.primary-dark}`，与 UI 同色系；深绿端只是加深层次，不代表公众号渠道。
 
@@ -268,7 +291,9 @@ components:
 
 - **按钮**：`button-primary` 默认态绿底白字，按下态统一 `transform: scale(0.97)`；不文档化 hover（触屏产品无 hover）。
 - **卡片**：`card` 用于内容区块，`card-tight` 用于紧凑列表；圆角只用 `{rounded.card}`。
-- **结余卡**：`summary` 绿渐变 + 白字，深色模式渐变改为深绿（`{colors.primary}` → `{colors.primary-dark}` 令牌自动跟随）。
+- **分类与收入渠道管理卡片**：分类网格和收入渠道网格使用至少 88px 高的紧凑三列卡片；支出卡片按排序后每三项划为一行，同一行统一淡红、暖黄、浅蓝中的一种背景色，新增分类按其所在行自动取色；收入分类按分类组固定配色：基础收入淡绿、公众号浅蓝、知乎平台暖黄、其他收入淡紫。收入渠道卡片按行轮换淡绿、浅蓝、暖黄背景，展示图标、名称和关联账单数，更多操作面板收纳排序与启停操作。收入分类范围提供全部收入、基础收入、公众号、知乎平台、其他收入五项；卡片标签显示分类组名称，其他收入组统一标记“其他收入”，分类组与收入渠道分开设置。背景使用浅色表面与语义色的柔和混合，深色模式由相同令牌自动适配。
+- **结余卡**：`summary` 使用深绿渐变，结余正值为白色、负值为浅黄、收入金额为浅绿、支出金额为浅红；浅色和深色主题均须保持金额与背景有清晰对比。
+- **支出趋势图**：按统计周期展示分类、本周七日、本月三个十日区间或本年十二个月的纵向柱图；显示金额与横轴标签，图表可横向滚动并支持键盘操作，分类柱进入分类统计，时间柱筛选对应账单。
 - **列表行**：`list-row` 底部 1px 分隔线用 `{colors.line}`，最后一行无分隔线。
 - **筛选标签**：`chip` 未选中灰底灰字，`chip-active` 绿底白字。
 - **底部导航**：`tab-bar` 高 78px（含 Home Indicator 区），激活项 `tab-active` 用主色 + 加粗。

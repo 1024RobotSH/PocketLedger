@@ -2,6 +2,7 @@ import { DATABASE_SCHEMA_VERSION } from '../database/db'
 import type {
   BackupFile,
   Category,
+  IncomeCategoryGroup,
   IncomeSource,
   IncomeTarget,
   RestoreSummary,
@@ -13,6 +14,11 @@ import {
   BackupRepository,
   summarizeTransactions,
 } from '../repositories/backupRepository'
+import {
+  LEGACY_OTHER_INCOME_CATEGORY_IDS,
+  migrateLegacyIncomeCategory,
+  NEW_DEFAULT_INCOME_CATEGORIES,
+} from '../database/seedData'
 
 const APP_NAME = 'Pocket Ledger'
 
@@ -234,8 +240,152 @@ function migrateBackup(backup: Record<string, unknown>): Record<string, unknown>
   if (current.schemaVersion === 0) {
     current = migrateV0ToV1(current)
   }
+  if (current.schemaVersion === 1) {
+    current = migrateV1ToV2(current)
+  }
+  if (current.schemaVersion === 2) {
+    current = migrateV2ToV3(current)
+  }
+  if (current.schemaVersion === 3) {
+    current = migrateV3ToV4(current)
+  }
+  if (current.schemaVersion === 4) {
+    current = migrateV4ToV5(current)
+  }
 
   return current
+}
+
+function migrateV4ToV5(
+  legacy: Record<string, unknown>,
+): Record<string, unknown> {
+  const categories = asArray(legacy.categories, '旧版备份缺少分类数据').map(
+    (value) => {
+      const category = asRecord(value, '旧版分类数据无效')
+      if (category.id !== 'expense-other') return category
+      return {
+        ...category,
+        name: '培训',
+        updatedAt: new Date().toISOString(),
+      }
+    },
+  )
+
+  return {
+    ...legacy,
+    schemaVersion: DATABASE_SCHEMA_VERSION,
+    categories,
+  }
+}
+
+function migrateV3ToV4(
+  legacy: Record<string, unknown>,
+): Record<string, unknown> {
+  const categories = asArray(legacy.categories, '旧版备份缺少分类数据').map(
+    (value) => asRecord(value, '旧版分类数据无效'),
+  )
+  const expenseCategories = categories
+    .filter((category) => category.type === 'expense')
+    .sort(
+      (left, right) =>
+        parseNonNegativeInteger(left.sortOrder, '分类排序无效') -
+          parseNonNegativeInteger(right.sortOrder, '分类排序无效') ||
+        asString(left.name, '分类名称无效').localeCompare(
+          asString(right.name, '分类名称无效'),
+        ) ||
+        asNonEmptyString(left.id, '分类 ID 无效').localeCompare(
+          asNonEmptyString(right.id, '分类 ID 无效'),
+        ),
+    )
+  const targetIndex = expenseCategories.findIndex(
+    (category) => category.id === 'expense-other',
+  )
+  if (targetIndex >= 0) {
+    const [target] = expenseCategories.splice(targetIndex, 1)
+    expenseCategories.splice(Math.min(4, expenseCategories.length), 0, target)
+    const now = new Date().toISOString()
+    expenseCategories.forEach((category, sortOrder) => {
+      category.sortOrder = sortOrder
+      if (category.id === 'expense-other') {
+        category.name = '培训机构'
+        category.icon = '🏫'
+      }
+      category.updatedAt = now
+    })
+  }
+
+  return {
+    ...legacy,
+    schemaVersion: 4,
+    categories,
+  }
+}
+
+function migrateV2ToV3(
+  legacy: Record<string, unknown>,
+): Record<string, unknown> {
+  const categories = asArray(legacy.categories, '旧版备份缺少分类数据')
+  const transactions = asArray(legacy.transactions, '旧版备份缺少账单数据')
+  const categoryIdsWithTransactions = new Set(
+    transactions.map((value) => {
+      const transaction = asRecord(value, '旧版账单数据无效')
+      return asNonEmptyString(transaction.categoryId, '账单分类 ID 无效')
+    }),
+  )
+  const removedIds = new Set<string>(LEGACY_OTHER_INCOME_CATEGORY_IDS)
+  const now = new Date().toISOString()
+  const migratedCategories = categories.flatMap((value) => {
+    const category = asRecord(value, '旧版分类数据无效')
+    const id = asNonEmptyString(category.id, '分类 ID 无效')
+    if (!removedIds.has(id)) return [category]
+    if (!categoryIdsWithTransactions.has(id)) return []
+    return [{ ...category, isActive: false, updatedAt: now }]
+  })
+
+  return {
+    ...legacy,
+    schemaVersion: 3,
+    categories: migratedCategories,
+  }
+}
+
+function migrateV1ToV2(
+  legacy: Record<string, unknown>,
+): Record<string, unknown> {
+  const now = new Date().toISOString()
+  const categories: Array<Record<string, unknown>> = asArray(
+    legacy.categories,
+    '旧版备份缺少分类数据',
+  ).map((value): Record<string, unknown> => {
+    const category = asRecord(value, '旧版分类数据无效')
+    const metadata = migrateLegacyIncomeCategory({
+      id: asNonEmptyString(category.id, '分类 ID 无效'),
+      name: asNonEmptyString(category.name, '分类名称不能为空'),
+      type: parseTransactionType(category.type),
+      sourceId:
+        category.sourceId == null
+          ? null
+          : asNonEmptyString(category.sourceId, '分类收入渠道 ID 无效'),
+    })
+    return { ...category, ...metadata }
+  })
+  const existingIds = new Set(
+    categories.map((category) => asNonEmptyString(category.id, '分类 ID 无效')),
+  )
+  for (const category of NEW_DEFAULT_INCOME_CATEGORIES) {
+    if (existingIds.has(category.id)) continue
+    categories.push({
+      ...category,
+      createdAt: now,
+      updatedAt: now,
+    })
+  }
+
+  return {
+    ...legacy,
+    schemaVersion: 2,
+    categories,
+  }
 }
 
 function migrateV0ToV1(
@@ -420,6 +570,7 @@ function parseCategory(value: unknown): Category {
   const record = asRecord(value, '分类数据无效')
   const type = parseTransactionType(record.type)
   const sortOrder = parseNonNegativeInteger(record.sortOrder, '分类排序无效')
+  const incomeGroup = parseIncomeCategoryGroup(record.incomeGroup, type)
 
   return {
     id: asNonEmptyString(record.id, '分类 ID 无效'),
@@ -429,6 +580,7 @@ function parseCategory(value: unknown): Category {
       record.sourceId == null
         ? (record.sourceId as null | undefined)
         : asNonEmptyString(record.sourceId, '分类收入渠道 ID 无效'),
+    incomeGroup,
     icon: asNonEmptyString(record.icon, '分类图标不能为空'),
     color: asNonEmptyString(record.color, '分类颜色不能为空'),
     sortOrder,
@@ -437,6 +589,23 @@ function parseCategory(value: unknown): Category {
     createdAt: asTimestamp(record.createdAt, '分类创建时间无效'),
     updatedAt: asTimestamp(record.updatedAt, '分类更新时间无效'),
   }
+}
+
+function parseIncomeCategoryGroup(
+  value: unknown,
+  type: TransactionType,
+): IncomeCategoryGroup | null {
+  if (type === 'expense' && value === null) return null
+  if (
+    type === 'income' &&
+    (value === 'basic' ||
+      value === 'wechat' ||
+      value === 'zhihu' ||
+      value === 'other')
+  ) {
+    return value
+  }
+  throw new BackupFormatError('分类组与收支类型不匹配')
 }
 
 function parseIncomeSource(value: unknown): IncomeSource {

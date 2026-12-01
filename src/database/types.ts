@@ -1,5 +1,6 @@
 export type TransactionType = 'income' | 'expense'
 export type IncomeTargetType = 'side' | 'total'
+export type IncomeCategoryGroup = 'basic' | 'wechat' | 'zhihu' | 'other'
 
 export interface Transaction {
   id: string
@@ -20,6 +21,7 @@ export interface Category {
   name: string
   type: TransactionType
   sourceId?: string | null
+  incomeGroup: IncomeCategoryGroup | null
   icon: string
   color: string
   sortOrder: number

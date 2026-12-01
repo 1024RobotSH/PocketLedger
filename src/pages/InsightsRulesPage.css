@@ -1,0 +1,142 @@
+.insights-rules-page {
+  padding-bottom: var(--space-xl);
+}
+
+.rules-intro {
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+.rules-intro-lead {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--font-body);
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.rules-intro-tip {
+  margin: 0;
+  font-size: var(--font-caption);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.rules-list {
+  margin: 0 var(--space-sm);
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.rule-card {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: var(--space-md) var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.rule-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.rule-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: var(--font-caption);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--surface-elevated);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.rule-badge-R1,
+.rule-badge-R2,
+.rule-badge-R3 {
+  color: #ffffff;
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  border-color: transparent;
+}
+
+.rule-badge-R4,
+.rule-badge-R5 {
+  color: #ffffff;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: transparent;
+}
+
+.rule-badge-R6,
+.rule-badge-R7 {
+  color: #ffffff;
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+  border-color: transparent;
+}
+
+.rule-badge-R8,
+.rule-badge-R9,
+.rule-badge-R10 {
+  color: #ffffff;
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  border-color: transparent;
+}
+
+.rule-card-title {
+  margin: 0;
+  font-size: var(--font-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.rule-card-trigger {
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-elevated);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.rule-card-description {
+  margin: 0;
+  font-size: var(--font-caption);
+  line-height: 1.6;
+  color: var(--text-subtle);
+}
+
+.rule-card-meta {
+  margin-top: var(--space-xs);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.rule-card-meta-item {
+  font-size: var(--font-caption);
+  color: var(--text-muted);
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.rule-card-meta-config {
+  color: var(--text-subtle);
+  font-style: italic;
+}
+
+.rule-card-label {
+  display: inline-block;
+  font-weight: 600;
+  color: var(--text-subtle);
+  margin-right: 2px;
+  flex-shrink: 0;
+}

@@ -1,0 +1,15 @@
+.page-subtitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-sm) var(--space-md) var(--space-md);
+  color: var(--text-muted);
+  font-size: var(--font-caption);
+}
+
+.page-targets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 0 var(--space-md) var(--space-xl);
+}

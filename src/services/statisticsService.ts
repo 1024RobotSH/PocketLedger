@@ -1,5 +1,6 @@
 import type {
   Category,
+  IncomeCategoryGroup,
   IncomeSource,
   IncomeTarget,
   IncomeTargetType,
@@ -45,6 +46,29 @@ export interface StatisticsGroup {
   hasComparison?: boolean
 }
 
+export interface CategoryTrendPoint {
+  label: string
+  startDate: string
+  endDate: string
+  amount: number
+}
+
+export interface CategoryStatistics {
+  category: Category
+  sourceName?: string
+  categories: Category[]
+  period: StatisticsPeriod
+  total: number
+  count: number
+  share: number | undefined
+  averageAmount: number | undefined
+  dailyAverage: number
+  previousTotal: number
+  changeRate: number | undefined
+  trendGranularity: 'day' | 'week' | 'month'
+  trend: CategoryTrendPoint[]
+}
+
 export interface MonthTrendPoint {
   month: string
   startDate: string
@@ -67,6 +91,13 @@ export interface WeekTrendPoint {
   amount: number
 }
 
+export interface ExpenseTrendPoint {
+  label: string
+  startDate: string
+  endDate: string
+  amount: number
+}
+
 export interface OverviewStatistics {
   period: StatisticsPeriod
   income: number
@@ -78,12 +109,16 @@ export interface OverviewStatistics {
   averageDailyExpense: number
   averageMonthlyIncome: number | undefined
   monthsWithIncome: number
+  incomeCategoryOptions: Category[]
+  expenseCategoryOptions: Category[]
   incomeCategories: StatisticsGroup[]
   incomeSources: StatisticsGroup[]
   expenseCategories: StatisticsGroup[]
   monthlyTrend: MonthTrendPoint[]
   dailyExpenseTrend: DayTrendPoint[]
   weeklyExpenseTrend: WeekTrendPoint[]
+  tenDayExpenseTrend: ExpenseTrendPoint[]
+  yearlyExpenseTrend: ExpenseTrendPoint[]
   highestExpense: Transaction | undefined
   expenseCount: number
   yearToDateIncome: number
@@ -120,6 +155,9 @@ export interface SideIncomeStatistics {
     amount: number
     sources: Record<string, number>
   }>
+  incomeCategoryOptions: Category[]
+  incomeGroups: StatisticsGroup[]
+  incomeCategories: StatisticsGroup[]
   categories: StatisticsGroup[]
   sources: SideIncomeSourceStatistics[]
 }
@@ -267,6 +305,24 @@ export async function getOverviewStatistics(
     }
   })
   const year = getCurrentLocalDate(now).slice(0, 4)
+  const currentMonth = getCurrentLocalDate(now).slice(0, 7)
+  const currentMonthStart = `${currentMonth}-01`
+  const currentMonthEnd = lastDayOfMonth(currentMonth)
+  const yearStart = `${year}-01-01`
+  const yearEnd = `${year}-12-31`
+  const allExpenseTransactions = data.transactions.filter(
+    (transaction) => transaction.type === 'expense',
+  )
+  const currentMonthExpenseTransactions = withinPeriod(
+    allExpenseTransactions,
+    currentMonthStart,
+    currentMonthEnd,
+  )
+  const yearExpenseTransactions = withinPeriod(
+    allExpenseTransactions,
+    yearStart,
+    yearEnd,
+  )
   const yearToDateIncome = sum(
     data.transactions.filter(
       (transaction) =>
@@ -288,6 +344,12 @@ export async function getOverviewStatistics(
     averageMonthlyIncome:
       incomeMonths.size === 0 ? undefined : income / incomeMonths.size,
     monthsWithIncome: incomeMonths.size,
+    incomeCategoryOptions: data.categories.filter(
+      ({ type }) => type === 'income',
+    ),
+    expenseCategoryOptions: data.categories.filter(
+      ({ type }) => type === 'expense',
+    ),
     incomeCategories: aggregateGroups(
       incomeTransactions,
       data.categoriesById,
@@ -323,6 +385,21 @@ export async function getOverviewStatistics(
       period.startDate,
       period.endDate,
     ),
+    tenDayExpenseTrend: buildTenDayExpenseTrend(
+      currentMonthExpenseTransactions,
+      currentMonthStart,
+      currentMonthEnd,
+    ),
+    yearlyExpenseTrend: getMonthRanges(yearStart, yearEnd).map(
+      ({ month, startDate, endDate }) => ({
+        label: `${Number(month.slice(5))}月`,
+        startDate,
+        endDate,
+        amount: sum(
+          withinPeriod(yearExpenseTransactions, startDate, endDate),
+        ),
+      }),
+    ),
     highestExpense: expenseTransactions.reduce<Transaction | undefined>(
       (highest, transaction) =>
         !highest || transaction.amount > highest.amount ? transaction : highest,
@@ -331,6 +408,86 @@ export async function getOverviewStatistics(
     expenseCount: expenseTransactions.length,
     yearToDateIncome,
     highestIncomeMonth: highestMonth(incomeMonths),
+  }
+}
+
+export async function getCategoryStatistics(
+  categoryId: string,
+  range: StatisticsRange = 'current-month',
+  customRange?: { startDate: string; endDate: string },
+  repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
+  now = new Date(),
+): Promise<CategoryStatistics | undefined> {
+  const period = resolveStatisticsPeriod(range, customRange, now)
+  const data = await loadData(repositories)
+  const category = data.categoriesById.get(categoryId)
+  if (!category) return undefined
+  const sourceName =
+    category.sourceId == null
+      ? undefined
+      : data.sourcesById.get(category.sourceId)?.name
+  if (category.sourceId != null && !sourceName) {
+    throw new Error(`分类 ${category.id} 关联的收入渠道不存在`)
+  }
+
+  const currentTransactions = withinPeriod(
+    data.transactions,
+    period.startDate,
+    period.endDate,
+  )
+  const previousTransactions = withinPeriod(
+    data.transactions,
+    period.comparisonStartDate,
+    period.comparisonEndDate,
+  )
+  const matchingCategory = (transaction: Transaction) =>
+    transaction.type === category.type &&
+    transaction.categoryId === category.id
+  const currentTypeTransactions = currentTransactions.filter(
+    (transaction) => transaction.type === category.type,
+  )
+  const categoryTransactions = currentTransactions.filter(matchingCategory)
+  const previousCategoryTransactions = previousTransactions.filter(matchingCategory)
+  const total = sum(categoryTransactions)
+  const previousTotal = sum(previousCategoryTransactions)
+  const trendGranularity = getCategoryTrendGranularity(range, period.days)
+  const trend = getCategoryTrendBuckets(
+    period.startDate,
+    period.endDate,
+    trendGranularity,
+  ).map((bucket) => ({
+    ...bucket,
+    amount: sum(
+      categoryTransactions.filter(
+        (transaction) =>
+          transaction.transactionDate >= bucket.startDate &&
+          transaction.transactionDate <= bucket.endDate,
+      ),
+    ),
+  }))
+
+  return {
+    category,
+    sourceName,
+    categories: data.categories
+      .filter(({ type }) => type === category.type)
+      .sort(
+        (left, right) =>
+          left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
+      ),
+    period,
+    total,
+    count: categoryTransactions.length,
+    share: ratio(total, sum(currentTypeTransactions)),
+    averageAmount:
+      categoryTransactions.length === 0
+        ? undefined
+        : total / categoryTransactions.length,
+    dailyAverage: total / period.days,
+    previousTotal,
+    changeRate: changeRate(total, previousTotal),
+    trendGranularity,
+    trend,
   }
 }
 
@@ -372,6 +529,14 @@ export async function getSideIncomeStatistics(
   const allTime = sum(allSideIncome)
   const periodIncome = withinPeriod(data.transactions, period.startDate, period.endDate)
   const periodSideIncome = periodIncome.filter(isSideIncome)
+  const previousPeriodIncome = withinPeriod(
+    data.transactions,
+    period.comparisonStartDate,
+    period.comparisonEndDate,
+  ).filter((transaction) => transaction.type === 'income')
+  const periodIncomeTransactions = periodIncome.filter(
+    (transaction) => transaction.type === 'income',
+  )
   const monthRanges = getMonthRanges(period.startDate, period.endDate)
   const monthlyTrend = monthRanges.map(({ month, startDate, endDate }) => {
     const monthTransactions = withinPeriod(
@@ -467,6 +632,23 @@ export async function getSideIncomeStatistics(
       sum(previousPeriodSideIncome),
     ),
     monthlyTrend,
+    incomeCategoryOptions: data.categories.filter(
+      ({ type }) => type === 'income',
+    ),
+    incomeGroups: aggregateByIncomeGroup(
+      periodIncomeTransactions,
+      data.categoriesById,
+      sum(periodIncomeTransactions),
+    ),
+    incomeCategories: aggregateGroups(
+      periodIncomeTransactions,
+      data.categoriesById,
+      data.sourcesById,
+      sum(periodIncomeTransactions),
+      'category',
+      previousPeriodIncome,
+      false,
+    ),
     categories: aggregateGroups(
       periodSideIncome,
       data.categoriesById,
@@ -563,6 +745,7 @@ function isSideIncome(transaction: Transaction): boolean {
 
 async function loadData(repositories: StatisticsRepositories): Promise<{
   transactions: Transaction[]
+  categories: Category[]
   categoriesById: Map<string, Category>
   sourcesById: Map<string, IncomeSource>
   incomeSources: IncomeSource[]
@@ -576,6 +759,7 @@ async function loadData(repositories: StatisticsRepositories): Promise<{
     ])
   return {
     transactions,
+    categories: [...incomeCategories, ...expenseCategories],
     categoriesById: new Map(
       [...incomeCategories, ...expenseCategories].map((category) => [
         category.id,
@@ -587,6 +771,71 @@ async function loadData(repositories: StatisticsRepositories): Promise<{
   }
 }
 
+function getCategoryTrendGranularity(
+  range: StatisticsRange,
+  days: number,
+): CategoryStatistics['trendGranularity'] {
+  if (range === 'year') return 'month'
+  if (range === 'custom') {
+    if (days > 180) return 'month'
+    if (days > 31) return 'week'
+  }
+  return 'day'
+}
+
+function getCategoryTrendBuckets(
+  startDate: string,
+  endDate: string,
+  granularity: CategoryStatistics['trendGranularity'],
+): CategoryTrendPoint[] {
+  if (granularity === 'month') {
+    const includeYear = startDate.slice(0, 4) !== endDate.slice(0, 4)
+    return getMonthRanges(startDate, endDate).map(
+      ({ month, startDate: monthStart, endDate: monthEnd }) => ({
+        label: includeYear ? month : month.slice(5),
+        startDate: monthStart,
+        endDate: monthEnd,
+        amount: 0,
+      }),
+    )
+  }
+
+  if (granularity === 'week') {
+    const buckets: CategoryTrendPoint[] = []
+    const includeYear = startDate.slice(0, 4) !== endDate.slice(0, 4)
+    let monday = startOfIsoWeek(startDate)
+    while (monday <= endDate) {
+      const sunday = addDays(monday, 6)
+      const bucketStart = monday < startDate ? startDate : monday
+      const bucketEnd = sunday > endDate ? endDate : sunday
+      const startLabel = includeYear ? bucketStart : bucketStart.slice(5)
+      const endLabel = includeYear ? bucketEnd : bucketEnd.slice(5)
+      buckets.push({
+        label: `${startLabel}-${endLabel}`,
+        startDate: bucketStart,
+        endDate: bucketEnd,
+        amount: 0,
+      })
+      monday = addDays(monday, 7)
+    }
+    return buckets
+  }
+
+  const includeYear = startDate.slice(0, 4) !== endDate.slice(0, 4)
+  return Array.from(
+    { length: daysBetween(startDate, endDate) + 1 },
+    (_, index) => {
+      const date = addDays(startDate, index)
+      return {
+        label: includeYear ? date : date.slice(5),
+        startDate: date,
+        endDate: date,
+        amount: 0,
+      }
+    },
+  )
+}
+
 function aggregateGroups(
   transactions: Transaction[],
   categories: Map<string, Category>,
@@ -594,8 +843,9 @@ function aggregateGroups(
   total: number,
   by: 'category' | 'source',
   previousTransactions?: Transaction[],
+  sortByAmount = true,
 ): StatisticsGroup[] {
-  const groups = new Map<string, { name: string; icon: string; amount: number; count: number }>()
+  const groups = new Map<string, { name: string; icon: string; amount: number; count: number; latestDate: string }>()
   const previousAmounts = new Map<string, number>()
   for (const transaction of previousTransactions ?? []) {
     const key =
@@ -628,15 +878,21 @@ function aggregateGroups(
       name = source.name
       icon = source.icon
     }
-    const current = groups.get(key) ?? { name, icon, amount: 0, count: 0 }
+    const current = groups.get(key) ?? { name, icon, amount: 0, count: 0, latestDate: '' }
     current.amount = addSafe(current.amount, transaction.amount)
     current.count += 1
+    if (transaction.transactionDate > current.latestDate) {
+      current.latestDate = transaction.transactionDate
+    }
     groups.set(key, current)
   }
-  return [...groups.entries()]
+  const result = [...groups.entries()]
     .map(([id, group]) => ({
       id,
-      ...group,
+      name: group.name,
+      icon: group.icon,
+      amount: group.amount,
+      count: group.count,
       share: total === 0 ? undefined : (group.amount / total) * 100,
       ...(previousTransactions === undefined
         ? {}
@@ -645,7 +901,56 @@ function aggregateGroups(
             changeRate: changeRate(group.amount, previousAmounts.get(id) ?? 0),
           }),
     }))
-    .sort((left, right) => right.amount - left.amount)
+  if (sortByAmount) {
+    result.sort((left, right) => right.amount - left.amount)
+  } else {
+    result.sort((left, right) => {
+      const leftLatest = groups.get(left.id)?.latestDate ?? ''
+      const rightLatest = groups.get(right.id)?.latestDate ?? ''
+      return rightLatest.localeCompare(leftLatest) || right.amount - left.amount
+    })
+  }
+  return result
+}
+
+const INCOME_GROUP_META: Readonly<Record<IncomeCategoryGroup, { name: string; icon: string; order: number }>> = {
+  basic: { name: '基础收入', icon: '💼', order: 0 },
+  wechat: { name: '公众号', icon: '📣', order: 1 },
+  zhihu: { name: '知乎平台', icon: '✒️', order: 2 },
+  other: { name: '其他收入', icon: '🧩', order: 3 },
+}
+
+function aggregateByIncomeGroup(
+  transactions: Transaction[],
+  categories: Map<string, Category>,
+  total: number,
+): StatisticsGroup[] {
+  const groups = new Map<string, { name: string; icon: string; amount: number; count: number }>()
+  for (const transaction of transactions) {
+    const category = categories.get(transaction.categoryId)
+    if (!category) continue
+    const group = category.incomeGroup
+    if (!group) continue
+    const meta = INCOME_GROUP_META[group]
+    const current = groups.get(group) ?? { name: meta.name, icon: meta.icon, amount: 0, count: 0 }
+    current.amount = addSafe(current.amount, transaction.amount)
+    current.count += 1
+    groups.set(group, current)
+  }
+  return [...groups.entries()]
+    .map(([id, group]) => ({
+      id,
+      name: group.name,
+      icon: group.icon,
+      amount: group.amount,
+      count: group.count,
+      share: total === 0 ? undefined : (group.amount / total) * 100,
+    }))
+    .sort((left, right) => {
+      const leftOrder = INCOME_GROUP_META[left.id as IncomeCategoryGroup]?.order ?? 99
+      const rightOrder = INCOME_GROUP_META[right.id as IncomeCategoryGroup]?.order ?? 99
+      return leftOrder - rightOrder
+    })
 }
 
 function buildDailyTrend(
@@ -695,6 +1000,36 @@ function buildWeeklyTrend(
     monday = addDays(monday, 7)
   }
   return points
+}
+
+function buildTenDayExpenseTrend(
+  transactions: Transaction[],
+  startDate: string,
+  endDate: string,
+): ExpenseTrendPoint[] {
+  const month = startDate.slice(0, 7)
+  const monthEnd = lastDayOfMonth(month)
+  const buckets = [
+    { firstDay: 1, lastDay: 10 },
+    { firstDay: 11, lastDay: 20 },
+    { firstDay: 21, lastDay: Number(monthEnd.slice(8, 10)) },
+  ]
+
+  return buckets.map(({ firstDay, lastDay }) => {
+    const bucketStart = `${month}-${String(firstDay).padStart(2, '0')}`
+    const bucketEnd = `${month}-${String(lastDay).padStart(2, '0')}`
+    const clippedStart = bucketStart < startDate ? startDate : bucketStart
+    const clippedEnd = bucketEnd > endDate ? endDate : bucketEnd
+    return {
+      label: `${firstDay}-${lastDay}日`,
+      startDate: clippedStart,
+      endDate: clippedEnd,
+      amount:
+        clippedStart > clippedEnd
+          ? 0
+          : sum(withinPeriod(transactions, clippedStart, clippedEnd)),
+    }
+  })
 }
 
 function getIsoWeek(date: string): { weekYear: number; weekNumber: number } {

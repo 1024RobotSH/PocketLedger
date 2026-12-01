@@ -5,7 +5,6 @@ import {
   CarFront,
   ChartNoAxesCombined,
   Coins,
-  Ellipsis,
   Gamepad2,
   Gem,
   Gift,
@@ -28,6 +27,7 @@ import {
   Wallet,
   Zap,
   ShoppingBag,
+  School,
   Tag,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
@@ -44,7 +44,7 @@ const categoryIcons: Record<string, ComponentType<{ size?: number }>> = {
   'expense-learning': BookOpen,
   'expense-travel': Plane,
   'expense-gifts': Gift,
-  'expense-other': Ellipsis,
+  'expense-other': School,
   'income-salary': BriefcaseBusiness,
   'income-bonus': Award,
   'income-part-time': Laptop,

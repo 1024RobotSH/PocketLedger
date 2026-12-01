@@ -5,6 +5,7 @@ import {
 import { database, type PocketLedgerDatabase } from '../database/db'
 import type {
   Category,
+  IncomeCategoryGroup,
   IncomeSource,
   TransactionType,
 } from '../database/types'
@@ -22,6 +23,7 @@ export interface CategoryDraft {
   name: string
   type: TransactionType
   sourceId: string | null
+  incomeGroup: IncomeCategoryGroup | null
   icon: string
   color: string
 }
@@ -88,6 +90,17 @@ export class ManagementService {
     }
 
     const sourceId = draft.type === 'income' ? draft.sourceId || null : null
+    const incomeGroup =
+      draft.type === 'income' ? draft.incomeGroup : null
+    if (
+      draft.type === 'income' &&
+      incomeGroup !== 'basic' &&
+      incomeGroup !== 'wechat' &&
+      incomeGroup !== 'zhihu' &&
+      incomeGroup !== 'other'
+    ) {
+      throw new ManagementValidationError('收入分类组无效')
+    }
     const category = await this.db.transaction(
       'rw',
       this.db.categories,
@@ -107,6 +120,7 @@ export class ManagementService {
               item.id !== id &&
               item.type === draft.type &&
               (item.sourceId ?? null) === sourceId &&
+              item.incomeGroup === incomeGroup &&
               item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
           )
         ) {
@@ -150,13 +164,15 @@ export class ManagementService {
           name,
           type: draft.type,
           sourceId,
+          incomeGroup,
           icon: draft.icon.trim(),
           color: draft.color.toUpperCase(),
           sortOrder: previous?.sortOrder ?? nextSortOrder(
             existingCategories.filter(
               (item) =>
                 item.type === draft.type &&
-                (item.sourceId ?? null) === sourceId,
+                (item.sourceId ?? null) === sourceId &&
+                item.incomeGroup === incomeGroup,
             ),
           ),
           isDefault: previous?.isDefault ?? false,
@@ -332,6 +348,11 @@ export class ManagementService {
         .filter(
           (item) => (item.sourceId ?? null) === (category.sourceId ?? null),
         )
+        .filter((item) =>
+          category.type === 'income'
+            ? item.incomeGroup === category.incomeGroup
+            : true,
+        )
         .sort(compareCategories)
       const index = siblings.findIndex((item) => item.id === id)
       const adjacent = siblings[index + direction]
@@ -396,9 +417,12 @@ export class ManagementService {
           createdAt: currentCategories.get(seed.id)?.createdAt ?? now,
           updatedAt: now,
         }))
+        const defaultCategoryIds = new Set(
+          DEFAULT_CATEGORIES.map((category) => category.id),
+        )
         for (const category of categories) {
           if (
-            !category.isDefault &&
+            !defaultCategoryIds.has(category.id) &&
             (categoryCounts.get(category.id) ?? 0) > 0
           ) {
             nextCategories.push(category)
@@ -484,7 +508,7 @@ function countBy<T, K>(
 function normalizeCategorySortOrder(categories: Category[]): void {
   const groups = new Map<string, Category[]>()
   for (const category of categories) {
-    const key = `${category.type}:${category.sourceId ?? ''}`
+    const key = `${category.type}:${category.incomeGroup ?? ''}:${category.sourceId ?? ''}`
     const group = groups.get(key) ?? []
     group.push(category)
     groups.set(key, group)
