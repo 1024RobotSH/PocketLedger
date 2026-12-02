@@ -902,12 +902,19 @@
 
 .about-hero-icon {
   display: grid;
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   place-items: center;
-  border-radius: var(--radius-lg);
-  background: var(--green-tint);
-  color: var(--primary-strong);
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: 0 6px 16px rgb(22 163 74 / 18%);
+}
+
+.about-hero-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .about-hero h2 {

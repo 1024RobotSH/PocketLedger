@@ -2470,7 +2470,6 @@ function IncomeGroupSelector({
 }) {
   return (
     <label className="category-statistics-picker">
-      选择分类查看详细统计
       <select
         aria-label="收入分类"
         onChange={(event) => onChange(event.currentTarget.value)}
@@ -2563,7 +2562,6 @@ function CategoryStatisticsSelector({
 }) {
   return (
     <label className="category-statistics-picker category-statistics-quick-picker">
-      选择分类查看详细统计
       <select
         aria-label={`选择${type === 'income' ? '收入' : '支出'}分类查看统计`}
         onChange={(event) => {
