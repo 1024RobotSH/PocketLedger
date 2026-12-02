@@ -574,7 +574,7 @@ function AboutPage({ showEmoji }: { showEmoji: boolean }) {
 
       <section className="card about-hero">
         <div className="about-hero-icon">
-          <img src="/icons/icon-192.png" alt="简账应用图标" />
+          <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="简账应用图标" />
         </div>
         <h2>简账 Pocket Ledger</h2>
         <p>轻量个人记账 · 数据仅存于本设备</p>
