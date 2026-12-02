@@ -1557,7 +1557,7 @@ export function IncomeTargetPanel({
         <div>
           <h3>{title}</h3>
           <p className="supporting-text">
-            {type === 'side' ? '公众号、知乎及其他已指定渠道的收入' : '全部收入，包含普通收入与副业收入'}
+            {type === 'side' ? '公众号、知乎平台及其他已指定渠道的收入' : '全部收入，包含基础收入与副业收入'}
           </p>
         </div>
         <button
@@ -1581,7 +1581,7 @@ export function IncomeTargetPanel({
         ) : (
           <>
             <div
-              aria-label={`目标完成率 ${rate?.toFixed(1) ?? '0.0'}%`}
+              aria-label={`目标完成率 ${rate?.toFixed(2) ?? '0.00'}%`}
               className="target-progress-track"
               role="progressbar"
               aria-valuenow={Math.min(rate ?? 0, 100)}
@@ -1794,13 +1794,13 @@ function formatSignedMoney(cents: number): string {
 }
 
 function formatPercent(value: number | undefined): string {
-  return value === undefined ? '暂无可比较数据' : `${value.toFixed(1)}%`
+  return value === undefined ? '暂无可比较数据' : `${value.toFixed(2)}%`
 }
 
 function formatChange(value: number | undefined): string {
   if (value === undefined) return '暂无可比较数据'
   const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(1)}%`
+  return `${sign}${value.toFixed(2)}%`
 }
 
 function centsToInput(cents: number): string {
@@ -1863,7 +1863,7 @@ export function IncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
     { key: 'basic', name: '基础收入', icon: '💼', color: '#10b981' },
     { key: 'wechat', name: '公众号', icon: '📣', color: '#15803D' },
     { key: 'zhihu', name: '知乎平台', icon: '✒️', color: '#2563EB' },
-    { key: 'other', name: '其他收入', icon: '👜', color: '#6B7280' },
+    { key: 'other', name: '其他收入', icon: '🧩', color: '#6B7280' },
   ]
 
   const groupTotals = new Map<string, number>()
@@ -1936,7 +1936,7 @@ export function IncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
                     </span>
                     <span className="legend-share">
                       {g.amount > 0
-                        ? `${((g.amount / donutTotal) * 100).toFixed(1)}%`
+                        ? `${((g.amount / donutTotal) * 100).toFixed(2)}%`
                         : '0%'}
                     </span>
                   </li>
@@ -2357,7 +2357,7 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
             {monthChangeRate != null && (
               <span className={`side-change ${monthChangeRate >= 0 ? 'is-up' : 'is-down'}`}>
                 较上月 {monthChangeRate >= 0 ? '+' : ''}
-                {(monthChangeRate * 100).toFixed(1)}%
+                {(monthChangeRate * 100).toFixed(2)}%
               </span>
             )}
           </section>
@@ -2398,7 +2398,7 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
                       <span className="legend-text">{c.name}</span>
                       <span className="legend-share">
                         {totalSideIncome > 0
-                          ? `${((c.amount / totalSideIncome) * 100).toFixed(0)}%`
+                          ? `${((c.amount / totalSideIncome) * 100).toFixed(2)}%`
                           : '0%'}
                       </span>
                     </li>
@@ -2413,7 +2413,7 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
             <section className="card side-target-card">
               <div className="side-target-row">
                 <span className="side-target-label">月度目标 {formatMoney(targetAmount)}</span>
-                <span className="side-target-rate">{(targetRate * 100).toFixed(0)}%</span>
+                <span className="side-target-rate">{(targetRate * 100).toFixed(2)}%</span>
               </div>
               <div className="side-target-bar-wrap">
                 <div

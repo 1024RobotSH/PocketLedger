@@ -13,7 +13,7 @@ import type {
 } from './types'
 
 export const DATABASE_NAME = 'pocket-ledger'
-export const DATABASE_SCHEMA_VERSION = 5
+export const DATABASE_SCHEMA_VERSION = 6
 
 const stores = {
   transactions:
@@ -129,6 +129,26 @@ export class PocketLedgerDatabase extends Dexie {
           name: '培训',
           updatedAt: new Date().toISOString(),
         })
+      })
+    this.version(6)
+      .stores(stores)
+      .upgrade(async (transaction) => {
+        // 统一四个收入渠道分组的名称与图标
+        const incomeSourcesTable = transaction.table('incomeSources')
+        const unified: Record<string, { name: string; icon: string }> = {
+          wechat: { name: '公众号', icon: '📣' },
+          zhihu: { name: '知乎平台', icon: '✒️' },
+          other: { name: '其他收入', icon: '🧩' },
+        }
+        for (const [id, meta] of Object.entries(unified)) {
+          const source = await incomeSourcesTable.get(id)
+          if (!source) continue
+          await incomeSourcesTable.put({
+            ...source,
+            ...meta,
+            updatedAt: new Date().toISOString(),
+          })
+        }
       })
   }
 }

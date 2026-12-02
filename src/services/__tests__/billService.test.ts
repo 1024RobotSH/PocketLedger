@@ -184,7 +184,7 @@ describe('billService', () => {
       {
         transaction: { id: transaction.id },
         category: { name: '致知计划' },
-        incomeSource: { name: '知乎' },
+        incomeSource: { name: '知乎平台' },
       },
     ])
   })

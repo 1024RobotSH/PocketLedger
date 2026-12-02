@@ -446,7 +446,7 @@ describe('statisticsService', () => {
       repositories,
       new Date(2026, 0, 15, 12),
     )
-    expect(channelCategory?.sourceName).toBe('微信公众号')
+    expect(channelCategory?.sourceName).toBe('公众号')
 
     const dailySide = await getSideIncomeStatistics(
       '1-month',

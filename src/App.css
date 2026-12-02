@@ -59,7 +59,9 @@
   min-height: 100vh;
   min-height: 100svh;
   margin: 0 auto;
-  padding: max(50px, env(safe-area-inset-top)) var(--space-xl) 120px;
+  /* 底部留出固定导航栏 + 安全区域的高度，保证最后一条内容可滚动到导航栏之上 */
+  padding: max(50px, env(safe-area-inset-top)) var(--space-xl)
+    calc(78px + env(safe-area-inset-bottom) + var(--space-xl));
 }
 
 .page-header {
@@ -238,9 +240,24 @@
   padding-top: var(--space-md);
 }
 
-@media (min-width: 420px) {
+.summary-grid > div {
+  min-width: 0;
+}
+
+@media (min-width: 520px) {
   .summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 519px) {
+  /* 手机上固定两列，避免四个指标被挤到过窄而截断长金额 */
+  .summary-grid > div {
+    overflow-wrap: anywhere;
+  }
+
+  .summary-grid .summary-value {
+    font-size: var(--font-caption);
   }
 }
 

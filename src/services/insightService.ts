@@ -601,7 +601,7 @@ function percentChange(current: number, previous: number): number {
 }
 
 function formatPercent(value: number): string {
-  return value.toFixed(1)
+  return value.toFixed(2)
 }
 
 function formatAmount(amount: number): string {

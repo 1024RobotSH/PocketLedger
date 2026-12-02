@@ -280,7 +280,7 @@ function BackupPage() {
 function formatBytes(bytes?: number): string {
   if (bytes === undefined) return '计算中'
   if (bytes < 1024) return `${bytes} B`
-  return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024).toFixed(2)} KB`
 }
 
 function formatAmount(amount: number): string {

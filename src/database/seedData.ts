@@ -124,9 +124,9 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
 ]
 
 export const DEFAULT_INCOME_SOURCES: SeedIncomeSource[] = [
-  { id: 'wechat', name: '微信公众号', icon: '📣', color: '#15803D', sortOrder: 0, isActive: true },
-  { id: 'zhihu', name: '知乎', icon: '✒️', color: '#2563EB', sortOrder: 1, isActive: true },
-  { id: 'other', name: '其他收入', icon: '👜', color: '#6B7280', sortOrder: 2, isActive: true },
+  { id: 'wechat', name: '公众号', icon: '📣', color: '#15803D', sortOrder: 0, isActive: true },
+  { id: 'zhihu', name: '知乎平台', icon: '✒️', color: '#2563EB', sortOrder: 1, isActive: true },
+  { id: 'other', name: '其他收入', icon: '🧩', color: '#6B7280', sortOrder: 2, isActive: true },
 ]
 
 export function migrateLegacyIncomeCategory(

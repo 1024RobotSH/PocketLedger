@@ -64,7 +64,7 @@ describe('insightService', () => {
     const initial = await getConsumptionInsights(repositories, testNow())
     expect(initial.items.map(({ ruleId }) => ruleId)).toEqual(['R1', 'R2'])
     expect(initial.items[0]).toMatchObject({
-      text: '本月支出较上月增加20.0%，建议关注消费变化。',
+      text: '本月支出较上月增加20.00%，建议关注消费变化。',
       target: {
         path: '/expenses',
         query: { range: '6-months' },
@@ -92,7 +92,7 @@ describe('insightService', () => {
     })
     const configured = await getConsumptionInsights(repositories, testNow())
     expect(configured.items.map(({ ruleId }) => ruleId)).toEqual(['R2', 'R3'])
-    expect(configured.items[1].text).toContain('增加20.0%')
+    expect(configured.items[1].text).toContain('增加20.00%')
     expect(configured.items[1].target.query.categoryId).toBe('expense-food')
   })
 
@@ -109,7 +109,7 @@ describe('insightService', () => {
     })
     const decrease = await getConsumptionInsights(repositories, testNow())
     expect(decrease.items.find(({ ruleId }) => ruleId === 'R1')?.text).toContain(
-      '减少100.0%',
+      '减少100.00%',
     )
 
     await db.transactions.clear()
@@ -153,7 +153,7 @@ describe('insightService', () => {
     )
     expect(incomeRules.map(({ ruleId }) => ruleId)).toEqual(['R4', 'R5'])
     expect(incomeRules[1]).toMatchObject({
-      text: '收入增长主要来自微信公众号。',
+      text: '收入增长主要来自公众号。',
       target: {
         path: '/bills',
         query: { type: 'income', sourceId: 'wechat' },
@@ -204,9 +204,9 @@ describe('insightService', () => {
       ({ ruleId }) => ruleId === 'R6' || ruleId === 'R7',
     )
     expect(channelRules.map(({ ruleId }) => ruleId)).toEqual(['R6', 'R7'])
-    expect(channelRules[0].text).toContain('本月知乎收入为150.00元，较上月增加50.00元')
+    expect(channelRules[0].text).toContain('本月知乎平台收入为150.00元，较上月增加50.00元')
     expect(channelRules[1]).toMatchObject({
-      text: '知乎占副业收入的100.0%，是当前副业收入的主要来源。',
+      text: '知乎平台占副业收入的100.00%，是当前副业收入的主要来源。',
       target: { path: '/income' },
     })
   })

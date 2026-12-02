@@ -32,6 +32,7 @@ export function IncomeSourceManagementPage({
 }: IncomeSourceManagementPageProps) {
   const navigate = useNavigate()
   const [sources, setSources] = useState<ManagedIncomeSource[]>([])
+  const [basic, setBasic] = useState({ categoryCount: 0, transactionCount: 0 })
   const [draft, setDraft] = useState<IncomeSourceDraft>(emptyDraft)
   const [editingId, setEditingId] = useState<string>()
   const [detailsSourceId, setDetailsSourceId] = useState<string>()
@@ -45,10 +46,24 @@ export function IncomeSourceManagementPage({
 
   useEffect(() => {
     let active = true
-    management
-      .listIncomeSources()
-      .then((result) => {
-        if (active) setSources(result)
+    Promise.all([
+      management.listIncomeSources(),
+      management.listCategories(),
+    ])
+      .then(([result, categories]) => {
+        if (!active) return
+        setSources(result)
+        const basicCategories = categories.filter(
+          (category) =>
+            category.type === 'income' && category.incomeGroup === 'basic',
+        )
+        setBasic({
+          categoryCount: basicCategories.length,
+          transactionCount: basicCategories.reduce(
+            (total, category) => total + category.transactionCount,
+            0,
+          ),
+        })
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -139,7 +154,7 @@ export function IncomeSourceManagementPage({
             <ArrowLeft size={20} aria-hidden="true" />
             <h1 className="page-title" id="source-management-title">收入渠道管理</h1>
           </button>
-          <p className="page-subtitle">管理副业及其他收入来源</p>
+          <p className="page-subtitle">管理四大收入渠道：基础收入、公众号、知乎平台、其他收入</p>
         </div>
       </header>
 
@@ -218,10 +233,30 @@ export function IncomeSourceManagementPage({
         <section className="card management-empty" aria-live="polite">
           正在读取收入渠道…
         </section>
-      ) : sources.length === 0 ? (
-        <section className="card management-empty">还没有收入渠道</section>
       ) : (
         <div className="management-source-items">
+          <article
+            className="card management-source-tile management-source-builtin"
+            data-source-tone="0"
+          >
+            <button
+              aria-label="查看基础收入分类"
+              className="management-source-open"
+              onClick={() => navigate('/categories')}
+              type="button"
+            >
+              <span
+                className="management-category-icon income"
+                style={{ color: '#16A34A' }}
+              >
+                {incomeSourceIcon('basic', '💼', showEmoji, 22)}
+              </span>
+              <strong>基础收入</strong>
+              <small>
+                {basic.categoryCount} 个分类 · {basic.transactionCount} 笔关联收入
+              </small>
+            </button>
+          </article>
           {sources.map((source, index) => (
             <article
               className={`card management-source-tile${source.isActive ? '' : ' is-inactive'}`}
@@ -355,7 +390,7 @@ export function IncomeSourceManagementPage({
       )}
 
       <p className="management-footnote">
-        停用渠道不会删除历史收入。重新启用后，该渠道可再次用于新增账单。
+        基础收入为内置分组，其分类在「分类管理」中维护，不可停用或删除。停用其他渠道不会删除历史收入，重新启用后该渠道可再次用于新增账单。
       </p>
     </section>
   )

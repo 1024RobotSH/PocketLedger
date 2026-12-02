@@ -315,7 +315,7 @@ export class ManagementService {
           )
         ) {
           throw new ManagementValidationError(
-            '部分账单不属于目标渠道，请选择通用收入分类',
+            '部分账单不属于目标渠道，请选择基础收入分类',
           )
         }
         const now = new Date().toISOString()

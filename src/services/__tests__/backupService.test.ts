@@ -37,7 +37,7 @@ describe('backupService', () => {
       recordBackupAt: true,
     })
 
-    expect(JSON.parse(json)).toMatchObject({ app: 'Pocket Ledger', schemaVersion: 5 })
+    expect(JSON.parse(json)).toMatchObject({ app: 'Pocket Ledger', schemaVersion: 6 })
     expect(backup.transactions).toHaveLength(1)
     expect(backup.transactions[0].deletedAt).toBeTruthy()
     expect((await db.settings.get('lastBackupAt'))?.value).toBe(backup.exportedAt)
@@ -112,7 +112,7 @@ describe('backupService', () => {
   it('rejects invalid relations and future schema versions', () => {
     const base = {
       app: 'Pocket Ledger',
-      schemaVersion: 6,
+      schemaVersion: 7,
       exportedAt: new Date().toISOString(),
       transactions: [],
       categories: [],
@@ -125,7 +125,7 @@ describe('backupService', () => {
     expect(() =>
       parseBackup({
         ...base,
-        schemaVersion: 5,
+        schemaVersion: 6,
         transactions: [createTransaction({ categoryId: 'missing-category' })],
       }),
     ).toThrow('分类不存在')
@@ -152,7 +152,7 @@ describe('backupService', () => {
     }
 
     const migrated = parseBackup(legacy)
-    expect(migrated.schemaVersion).toBe(5)
+    expect(migrated.schemaVersion).toBe(6)
     expect(migrated.incomeTargets).toEqual([])
     expect(migrated.settings).toEqual([])
     expect(migrated.categories[0]).toMatchObject({

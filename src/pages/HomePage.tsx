@@ -206,7 +206,9 @@ function SummaryCard({
   sideTarget?: number
 }) {
   const rateInfo = calculateSavingsRate(income, balance)
-  const totalPct = totalTarget ? Math.round((income / totalTarget) * 100) : undefined
+  const totalPct = totalTarget
+    ? ((income / totalTarget) * 100).toFixed(2)
+    : undefined
   return (
     <section className="summary-card" aria-label="本月收支总览">
       <div className="summary-header">
@@ -281,10 +283,9 @@ function calculateSavingsRate(
   const absRate = Math.abs(rate)
   const label = balance >= 0 ? '节省率' : '超支率'
   if (absRate >= 999.5) {
-    return { label, value: '≥999%' }
+    return { label, value: '≥999.00%' }
   }
-  const rounded = Math.round(absRate)
-  return { label, value: `${rounded}%` }
+  return { label, value: `${absRate.toFixed(2)}%` }
 }
 
 function formatCents(amount: number): string {
