@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="简账 Pocket Ledger 应用图标">
+  <title>简账 Pocket Ledger · 账本嫩芽（主推方案）</title>
+  <desc>品牌绿圆角底板，中央为翻开的白色账本，顶部生长出两片嫩芽，寓意轻松记账、清晰成长。可无损缩放，用于导入 Figma 后编辑。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15803D"/>
+      <stop offset="1" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle 底板（iOS 圆角矩形，圆角 22.37%） -->
+  <rect width="1024" height="1024" rx="229" fill="url(#bg)"/>
+
+  <!-- 账本：左页 -->
+  <polygon points="268,430 500,388 500,742 268,690" fill="#FFFFFF"/>
+  <!-- 账本：右页 -->
+  <polygon points="524,388 756,430 756,690 524,742" fill="#EEFAF1"/>
+  <!-- 书脊 -->
+  <rect x="497" y="386" width="30" height="358" rx="8" fill="#D1F0DA"/>
+
+  <!-- 账目横线 · 左页 -->
+  <g fill="#AADCB9">
+    <rect x="310" y="500" width="160" height="16" rx="8"/>
+    <rect x="310" y="562" width="130" height="16" rx="8"/>
+    <rect x="310" y="624" width="160" height="16" rx="8"/>
+  </g>
+  <!-- 账目横线 · 右页 -->
+  <g fill="#C6EACF">
+    <rect x="554" y="500" width="130" height="16" rx="8"/>
+    <rect x="554" y="562" width="160" height="16" rx="8"/>
+    <rect x="554" y="624" width="130" height="16" rx="8"/>
+  </g>
+
+  <!-- 嫩芽茎 -->
+  <line x1="512" y1="400" x2="512" y2="256" stroke="#DCFCE7" stroke-width="16" stroke-linecap="round"/>
+  <!-- 左叶 -->
+  <ellipse cx="451" cy="248" rx="59" ry="72" fill="#DCFCE7" transform="rotate(-18 451 248)"/>
+  <!-- 右叶 -->
+  <ellipse cx="580" cy="228" rx="66" ry="78" fill="#FFFFFF" transform="rotate(16 580 228)"/>
+  <!-- 叶脉 -->
+  <line x1="452" y1="298" x2="470" y2="212" stroke="#9EDEB2" stroke-width="8" stroke-linecap="round"/>
+  <line x1="580" y1="288" x2="566" y2="192" stroke="#C6EACF" stroke-width="8" stroke-linecap="round"/>
+</svg>

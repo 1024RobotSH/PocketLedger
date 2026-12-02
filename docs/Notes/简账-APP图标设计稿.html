@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简账 Pocket Ledger · APP 图标设计稿</title>
+<style>
+:root{
+  --brand:#16A34A;--brand-d:#22C55E;--brand-dark:#15803D;
+  --bg:#F5F5F7;--card:#FFFFFF;--text:#1C1C1E;--text2:#6B7280;--line:#E5E7EB;
+  --mint:#DCFCE7;--zhihu:#2563EB;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#EEF0F3;color:var(--text);line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding:44px 32px 88px}
+.head{margin-bottom:40px}
+.head h1{font-size:32px;font-weight:800;letter-spacing:-.6px}
+.head .sub{color:var(--text2);font-size:14px;margin-top:8px}
+.badge{display:inline-block;background:var(--brand);color:#fff;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;margin-left:10px;vertical-align:middle}
+.sec{display:flex;align-items:center;gap:12px;margin:48px 0 22px}
+.sec h2{font-size:20px;font-weight:800}
+.sec .line{flex:1;height:1px;background:#D9DDE3}
+.sec .num{font-size:12px;color:#9CA3AF;font-weight:700}
+.card{background:var(--card);border-radius:24px;padding:28px 32px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+
+/* 方案卡 */
+.schemes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.scheme{background:var(--card);border-radius:24px;padding:26px 22px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.04);border:2px solid transparent;position:relative}
+.scheme.pick{border-color:var(--brand)}
+.pick-tag{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--brand);color:#fff;font-size:12px;font-weight:700;padding:4px 14px;border-radius:16px;white-space:nowrap}
+.scheme img{width:150px;height:150px;border-radius:34px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.scheme h3{font-size:17px;font-weight:800;margin:18px 0 4px}
+.scheme .en{font-size:12px;color:var(--text2);margin-bottom:14px}
+.scheme p{font-size:13px;color:var(--text2);text-align:left;line-height:1.7}
+.scheme .meta{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.scheme .meta span{font-size:11px;background:var(--bg);color:var(--text2);padding:4px 10px;border-radius:12px}
+
+/* 尺寸展示 */
+.sizes{display:flex;align-items:flex-end;gap:30px;flex-wrap:wrap}
+.sz{display:flex;flex-direction:column;align-items:center;gap:10px}
+.sz img{border-radius:22%}
+.sz .t{font-size:12px;color:var(--text2);font-weight:600}
+
+/* 场景预览 */
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.scene{background:var(--card);border-radius:24px;padding:22px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.scene h4{font-size:14px;font-weight:800;margin-bottom:16px}
+.home-mock{background:linear-gradient(160deg,#F0F4F8,#E4EAF0);border-radius:18px;padding:24px 16px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;justify-items:center;position:relative;overflow:hidden}
+.home-mock img{width:56px;height:56px;border-radius:13px;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.home-mock .lbl{font-size:9px;color:#4B5563;margin-top:4px}
+.home-mock .dock{position:absolute;bottom:12px;left:16px;right:16px;height:52px;background:rgba(255,255,255,.7);border-radius:14px;display:flex;align-items:center;justify-content:space-around;padding:0 10px}
+.home-mock .dock img{width:38px;height:38px;border-radius:9px;margin:0}
+.notice-row{display:flex;align-items:center;gap:14px;background:var(--bg);border-radius:14px;padding:14px;margin-bottom:10px}
+.notice-row img{width:52px;height:52px;border-radius:12px}
+.notice-row .txt{font-size:12px;color:var(--text2)}
+.notice-row .txt b{display:block;color:var(--text);font-size:14px;margin-bottom:2px}
+.dark-scene{background:#111113;border-radius:18px;padding:24px;display:flex;align-items:center;gap:18px}
+.dark-scene img{width:70px;height:70px;border-radius:16px}
+.dark-scene .t{color:#F5F5F7;font-size:13px;font-weight:700}
+.dark-scene .d{color:#9CA3AF;font-size:11px;margin-top:4px}
+
+/* 规范表 */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+th{color:var(--text2);font-weight:700;background:var(--bg)}
+tr:last-child td{border-bottom:none}
+code{background:var(--bg);padding:2px 7px;border-radius:6px;font-size:12px;color:var(--brand-dark)}
+.note{background:var(--mint);color:var(--brand-dark);border-radius:14px;padding:14px 18px;font-size:13px;font-weight:600;margin-top:18px}
+.foot{text-align:center;color:#9CA3AF;font-size:12px;margin-top:56px}
+.files{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.file{background:var(--bg);border-radius:14px;padding:14px 18px;font-size:12px}
+.file b{display:block;font-size:13px;margin-bottom:4px}
+.file code{font-size:11px;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="head">
+  <h1>简账 Pocket Ledger <span class="badge">APP 图标设计稿 V1.0</span></h1>
+  <div class="sub">依据 PRD V1.3 与 DESIGN.md · 品牌绿 #16A34A · 轻松友好风格 · 3 套方案 + 多尺寸切图 + 场景预览</div>
+</div>
+
+<!-- 方案对比 -->
+<div class="sec"><span class="num">01</span><h2>方案对比</h2><span class="line"></span></div>
+<div class="schemes">
+
+  <div class="scheme pick">
+    <div class="pick-tag">★ 主推方案</div>
+    <img src="icons/a-ledger-sprout/icon-512.png" alt="方案A 账本嫩芽">
+    <h3>账本嫩芽</h3>
+    <div class="en">Ledger &amp; Sprout</div>
+    <p>翻开的白色账本，顶部生出两片嫩芽。账本直指"记账"本质，嫩芽呼应产品在空状态与头像中使用的 🌿 意象，寓意"轻松记账、清晰成长"。造型简洁，32px 下仍可辨认。</p>
+    <div class="meta"><span>品牌辨识度 ★★★★★</span><span>小尺寸 ★★★★☆</span><span>情感温度 ★★★★★</span></div>
+  </div>
+
+  <div class="scheme">
+    <img src="icons/b-income-chart/icon-512.png" alt="方案B 收支账页">
+    <h3>收支账页</h3>
+    <div class="en">Income Chart</div>
+    <p>白色账页上的上升折线与柱状图，强调"统计分析、读懂收支"的核心价值。更偏工具理性，适合突出数据能力，但与"轻松友好"调性略远。</p>
+    <div class="meta"><span>品牌辨识度 ★★★☆☆</span><span>小尺寸 ★★★★☆</span><span>情感温度 ★★★☆☆</span></div>
+  </div>
+
+  <div class="scheme">
+    <img src="icons/c-jian-seal/icon-512.png" alt="方案C 简字印章">
+    <h3>简字印章</h3>
+    <div class="en">Jian Seal</div>
+    <p>白色圆角印章上的"简"字，中文品牌识别直接有力，配有绿色小叶点缀。中文用户一眼识别，但字形在小尺寸下笔画易糊，国际化场景不友好。</p>
+    <div class="meta"><span>品牌辨识度 ★★★★★</span><span>小尺寸 ★★☆☆☆</span><span>情感温度 ★★★☆☆</span></div>
+  </div>
+
+</div>
+
+<div class="note">✅ 推荐采用方案 A「账本嫩芽」：同时满足品牌识别（账本）、情感调性（嫩芽/轻松）、小尺寸可读性三项要求，且已作为 PWA / iOS 标准切图交付。</div>
+
+<!-- 尺寸展示 -->
+<div class="sec"><span class="num">02</span><h2>多尺寸切图（主推方案）</h2><span class="line"></span></div>
+<div class="card">
+  <div class="sizes">
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-1024.png" width="128" height="128" alt="1024"><div class="t">1024 · App Store</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-512.png" width="112" height="112" alt="512"><div class="t">512 · PWA 必需</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-192.png" width="96" height="96" alt="192"><div class="t">192 · PWA 必需</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-180.png" width="80" height="80" alt="180"><div class="t">180 · iOS 主屏</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-96.png" width="64" height="64" alt="96"><div class="t">96 · Android</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-64.png" width="56" height="56" alt="64"><div class="t">64 · 系统</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-32.png" width="40" height="40" alt="32"><div class="t">32 · Favicon</div></div>
+  </div>
+</div>
+
+<!-- 场景预览 -->
+<div class="sec"><span class="num">03</span><h2>应用场景预览</h2><span class="line"></span></div>
+<div class="scenes">
+  <div class="scene">
+    <h4>📱 iPhone 主屏幕</h4>
+    <div class="home-mock">
+      <div><img src="icons/a-ledger-sprout/icon-180.png" alt=""><div class="lbl">简账</div></div>
+      <div><img src="icons/b-income-chart/icon-180.png" alt="" style="opacity:.35"><div class="lbl">其他</div></div>
+      <div><img src="icons/c-jian-seal/icon-180.png" alt="" style="opacity:.35"><div class="lbl">其他</div></div>
+      <div><img src="icons/a-ledger-sprout/icon-180.png" alt="" style="opacity:.35"><div class="lbl">其他</div></div>
+      <div class="dock">
+        <img src="icons/a-ledger-sprout/icon-120.png" alt="">
+        <img src="icons/a-ledger-sprout/icon-120.png" alt="" style="opacity:.3">
+        <img src="icons/a-ledger-sprout/icon-120.png" alt="" style="opacity:.3">
+        <img src="icons/a-ledger-sprout/icon-120.png" alt="" style="opacity:.3">
+      </div>
+    </div>
+  </div>
+  <div class="scene">
+    <h4>🔔 通知 / 安装提示</h4>
+    <div class="notice-row"><img src="icons/a-ledger-sprout/icon-120.png" alt=""><div class="txt"><b>简账</b>记好啦 ✅ 本月已记录 12 笔</div></div>
+    <div class="notice-row"><img src="icons/a-ledger-sprout/icon-120.png" alt=""><div class="txt"><b>添加到主屏幕</b>简账 Pocket Ledger · 离线可用</div></div>
+    <div class="notice-row"><img src="icons/a-ledger-sprout/icon-120.png" alt=""><div class="txt"><b>备份提醒</b>已超过 30 天未备份，建议导出数据</div></div>
+  </div>
+  <div class="scene">
+    <h4>🌙 深色模式</h4>
+    <div class="dark-scene">
+      <img src="icons/a-ledger-sprout/icon-180.png" alt="">
+      <div><div class="t">简账</div><div class="d">图标底板为实色绿渐变，深色壁纸上对比清晰，无需单独深色版本</div></div>
+    </div>
+    <div style="margin-top:14px;background:#111113;border-radius:18px;padding:20px;display:flex;gap:14px;align-items:center">
+      <img src="icons/a-ledger-sprout/icon-96.png" alt="" style="width:48px;height:48px;border-radius:11px">
+      <div style="color:#9CA3AF;font-size:11px">深色桌面 / 设置列表中的小尺寸显示效果</div>
+    </div>
+  </div>
+</div>
+
+<!-- 交付规范 -->
+<div class="sec"><span class="num">04</span><h2>交付文件与技术规范</h2><span class="line"></span></div>
+<div class="card">
+  <table>
+    <tr><th>项目</th><th>说明</th></tr>
+    <tr><td>矢量母版</td><td><code>icons/icon-master.svg</code> — 1024×1024，无损缩放，可导入 Figma 后编辑颜色/圆角/图形</td></tr>
+    <tr><td>PWA 必需</td><td><code>icons/icon-192.png</code>、<code>icons/icon-512.png</code> — manifest 中声明这两个尺寸</td></tr>
+    <tr><td>iOS 主屏</td><td><code>icons/apple-touch-icon.png</code>（180×180）— 在 HTML <code>&lt;head&gt;</code> 中声明</td></tr>
+    <tr><td>Favicon</td><td><code>icons/favicon-32.png</code> — 浏览器标签页图标</td></tr>
+    <tr><td>全尺寸集</td><td><code>icons/a-ledger-sprout/</code>、<code>b-income-chart/</code>、<code>c-jian-seal/</code> 各含 1024/512/192/180/152/120/96/64/32 共 9 档</td></tr>
+    <tr><td>再生成</td><td><code>icons/_build_icons.py</code> — 修改参数后重跑即可重新导出全部尺寸（依赖 Pillow）</td></tr>
+    <tr><td>圆角</td><td>约 22.37%（squircle 近似），iOS / Android 通用；PWA 建议另配 maskable 版本将主体收进安全区（中心 80%）</td></tr>
+    <tr><td>配色</td><td>渐变 <code>#15803D → #22C55E</code>，账本白 <code>#FFFFFF</code>，嫩芽 <code>#DCFCE7</code> — 与 DESIGN.md 令牌一致</td></tr>
+  </table>
+  <div class="files">
+    <div class="file"><b>manifest.webmanifest 片段</b><code>"icons": [{"src":"/icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icons/icon-512.png","sizes":"512x512","type":"image/png"}]</code></div>
+    <div class="file"><b>index.html head 片段</b><code>&lt;link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"&gt;&lt;link rel="icon" href="/icons/favicon-32.png"&gt;</code></div>
+  </div>
+</div>
+
+<div class="foot">简账 Pocket Ledger · APP 图标设计稿 V1.0 · 依据 PRD V1.3 与 DESIGN.md · 共 3 套方案 / 27 张切图 / 1 份 SVG 母版</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简账 Pocket Ledger · APP 图标设计稿（最终版）</title>
+<style>
+:root{
+  --brand:#16A34A;--brand-d:#22C55E;--brand-deep:#15803D;
+  --bg:#F5F5F7;--stage:#EEF0F3;--card:#FFFFFF;--text:#1C1C1E;--text2:#6B7280;--line:#E5E7EB;
+  --mint:#DCFCE7;--code-bg:#1C1C1E;--card-radius:22px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;background:var(--stage);color:var(--text);line-height:1.55}
+.wrap{max-width:1200px;margin:0 auto;padding:44px 32px 88px}
+.head{margin-bottom:36px}
+.head h1{font-size:32px;font-weight:800;letter-spacing:-.6px}
+.head .sub{color:var(--text2);font-size:14px;margin-top:8px}
+.badge{display:inline-block;background:var(--brand);color:#fff;font-size:12px;font-weight:700;padding:5px 14px;border-radius:20px;margin-left:10px;vertical-align:middle}
+.sec{display:flex;align-items:center;gap:12px;margin:46px 0 20px}
+.sec h2{font-size:19px;font-weight:700}
+.sec .line{flex:1;height:1px;background:#D9DDE3}
+.sec .num{font-size:12px;color:#9CA3AF;font-weight:700}
+.card{background:var(--card);border-radius:var(--card-radius);padding:28px 32px;box-shadow:0 2px 10px rgba(0,0,0,.035)}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:300px 1fr;gap:44px;align-items:center;background:var(--card);border-radius:var(--card-radius);padding:40px 44px;box-shadow:0 2px 10px rgba(0,0,0,.035)}
+.hero .bigimg{width:260px;height:260px;border-radius:58px;box-shadow:0 16px 40px rgba(22,163,74,.28)}
+.hero h2{font-size:26px;font-weight:800;margin-bottom:6px}
+.hero .en{font-size:14px;color:var(--brand);font-weight:700;letter-spacing:.4px;margin-bottom:18px}
+.hero p{font-size:14px;color:var(--text2);line-height:1.8;margin-bottom:14px}
+.hero .tags{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.hero .tags span{background:var(--mint);color:var(--brand-deep);font-size:12px;font-weight:700;padding:6px 14px;border-radius:14px}
+
+/* 设计解析 */
+.anatomy{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.ana{background:var(--card);border-radius:var(--card-radius);padding:22px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.035)}
+.ana .ic{font-size:30px;margin-bottom:8px}
+.ana h4{font-size:14px;font-weight:800;margin-bottom:6px}
+.ana p{font-size:12px;color:var(--text2);line-height:1.65}
+
+/* 尺寸 */
+.sizes{display:flex;align-items:flex-end;gap:26px;flex-wrap:wrap}
+.sz{display:flex;flex-direction:column;align-items:center;gap:8px}
+.sz img{border-radius:22%}
+.sz .t{font-size:11px;color:var(--text2);font-weight:600;text-align:center}
+
+/* 安全区 */
+.safe-wrap{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.safe-card{background:var(--card);border-radius:var(--card-radius);padding:22px;box-shadow:0 2px 10px rgba(0,0,0,.035)}
+.safe-card h4{font-size:14px;font-weight:800;margin-bottom:14px}
+.safe-demo{position:relative;width:180px;height:180px;margin:0 auto;border-radius:50%;overflow:hidden}
+.safe-demo img{width:100%;height:100%;display:block}
+.safe-circle{position:absolute;inset:10%;border:2px dashed rgba(255,255,255,.75);border-radius:50%}
+.safe-note{font-size:11px;color:var(--text2);text-align:center;margin-top:12px;line-height:1.6}
+
+/* 代码 */
+.code{background:var(--code-bg);color:#D1FAE5;border-radius:16px;padding:18px 22px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.7;overflow-x:auto;white-space:pre;margin-top:14px}
+.code .key{color:#6EE7B7}
+.code .cm{color:#9CA3AF}
+.filegrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{color:var(--text2);font-weight:700;background:var(--bg)}
+tr:last-child td{border-bottom:none}
+code{background:var(--bg);padding:2px 7px;border-radius:6px;font-size:12px;color:var(--brand-deep)}
+.note{background:var(--mint);color:var(--brand-deep);border-radius:14px;padding:14px 18px;font-size:13px;font-weight:600;margin-top:18px}
+.foot{text-align:center;color:#9CA3AF;font-size:12px;margin-top:56px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="head">
+  <h1>简账 Pocket Ledger <span class="badge">APP 图标 · 最终版 V1.0</span></h1>
+  <div class="sub">已选定方案：账本嫩芽 Ledger &amp; Sprout · 依据 PRD V1.3 与 DESIGN.md V1.1 · 含标准切图、Android maskable 与接入代码</div>
+</div>
+
+<!-- Hero -->
+<div class="hero">
+  <img class="bigimg" src="icons/icon-512.png" alt="简账 APP 图标 · 账本嫩芽">
+  <div>
+    <h2>账本嫩芽 · Ledger &amp; Sprout</h2>
+    <div class="en">FINAL ICON / 已选定方案</div>
+    <p>翻开的白色账本居于中央，顶部生长出两片嫩芽。账本直指"记账"这一产品本质，嫩芽呼应 PRD 中空状态与头像沿用的 🌿 意象，寓意"轻松记账、清晰成长"。</p>
+    <p>品牌绿渐变底板保证在任何壁纸下都有足够对比；图形语言克制，32px 极小尺寸下仍可辨认账本轮廓。</p>
+    <div class="tags"><span>品牌识别 ★★★★★</span><span>小尺寸 ★★★★☆</span><span>情感温度 ★★★★★</span><span>已含 maskable</span></div>
+  </div>
+</div>
+
+<!-- 设计解析 -->
+<div class="sec"><span class="num">01</span><h2>设计解析</h2><span class="line"></span></div>
+<div class="anatomy">
+  <div class="ana"><div class="ic">📖</div><h4>账本</h4><p>翻开的双页造型 + 账目横线，一眼传达"记账/账本"属性，是识别的核心锚点。</p></div>
+  <div class="ana"><div class="ic">🌱</div><h4>嫩芽</h4><p>延续产品已有的叶子意象，传递轻松、成长、积累的情绪，柔化工具的冷感。</p></div>
+  <div class="ana"><div class="ic">🎨</div><h4>品牌绿</h4><p>渐变取自 DESIGN.md 的 <code>brand-deep → primary-dark</code> 令牌，与收入绿、主按钮同色系；深绿端仅用于加深层次，不代表公众号渠道。</p></div>
+</div>
+
+<!-- 尺寸 -->
+<div class="sec"><span class="num">02</span><h2>多尺寸切图</h2><span class="line"></span></div>
+<div class="card">
+  <div class="sizes">
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-1024.png" width="120" height="120" alt=""><div class="t">1024<br>App Store</div></div>
+    <div class="sz"><img src="icons/icon-512.png" width="106" height="106" alt=""><div class="t">512<br>PWA 必需</div></div>
+    <div class="sz"><img src="icons/icon-192.png" width="90" height="90" alt=""><div class="t">192<br>PWA 必需</div></div>
+    <div class="sz"><img src="icons/apple-touch-icon.png" width="80" height="80" alt=""><div class="t">180<br>iOS 主屏</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-152.png" width="66" height="66" alt=""><div class="t">152<br>iPad</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-120.png" width="58" height="58" alt=""><div class="t">120<br>iOS 设置</div></div>
+    <div class="sz"><img src="icons/a-ledger-sprout/icon-96.png" width="50" height="50" alt=""><div class="t">96<br>Android</div></div>
+    <div class="sz"><img src="icons/favicon-32.png" width="36" height="36" alt=""><div class="t">32<br>Favicon</div></div>
+  </div>
+</div>
+
+<!-- 安全区 / maskable -->
+<div class="sec"><span class="num">03</span><h2>Android Maskable 自适应图标</h2><span class="line"></span></div>
+<div class="safe-wrap">
+  <div class="safe-card">
+    <h4>标准版（圆角底板）</h4>
+    <div class="safe-demo"><img src="icons/icon-512.png" alt=""><div class="safe-circle"></div></div>
+    <div class="safe-note">四角为透明圆角。iOS / 浏览器标签页使用。<br>若被系统强行圆形裁切，嫩芽可能贴近边缘。</div>
+  </div>
+  <div class="safe-card">
+    <h4>Maskable 版（满铺 · 已交付）</h4>
+    <div class="safe-demo"><img src="icons/icon-maskable-512.png" alt=""><div class="safe-circle"></div></div>
+    <div class="safe-note">四角满铺实色，主体按 86% 缩放，完整落在中心 80% 安全圆内。<br>圆形 / 方形 / 水滴等任意遮罩均完整显示。</div>
+  </div>
+</div>
+<div class="note">✅ 已在 manifest 中同时声明 <code>icon-192/512.png</code>（type: image/png）与 <code>icon-maskable-192/512.png</code>（purpose: maskable），Android 会自动选择合适的版本。</div>
+
+<!-- 接入代码 -->
+<div class="sec"><span class="num">04</span><h2>接入代码（可直接复制）</h2><span class="line"></span></div>
+<div class="filegrid">
+  <div>
+    <div style="font-size:14px;font-weight:800;margin-bottom:6px">manifest.webmanifest</div>
+    <div class="code"><span class="cm">// icons 片段</span>
+<span class="key">"icons"</span>: [
+  { <span class="key">"src"</span>: <span class="key">"/icons/icon-192.png"</span>, <span class="key">"sizes"</span>: <span class="key">"192x192"</span>, <span class="key">"type"</span>: <span class="key">"image/png"</span>, <span class="key">"purpose"</span>: <span class="key">"any"</span> },
+  { <span class="key">"src"</span>: <span class="key">"/icons/icon-512.png"</span>, <span class="key">"sizes"</span>: <span class="key">"512x512"</span>, <span class="key">"type"</span>: <span class="key">"image/png"</span>, <span class="key">"purpose"</span>: <span class="key">"any"</span> },
+  { <span class="key">"src"</span>: <span class="key">"/icons/icon-maskable-192.png"</span>, <span class="key">"sizes"</span>: <span class="key">"192x192"</span>, <span class="key">"type"</span>: <span class="key">"image/png"</span>, <span class="key">"purpose"</span>: <span class="key">"maskable"</span> },
+  { <span class="key">"src"</span>: <span class="key">"/icons/icon-maskable-512.png"</span>, <span class="key">"sizes"</span>: <span class="key">"512x512"</span>, <span class="key">"type"</span>: <span class="key">"image/png"</span>, <span class="key">"purpose"</span>: <span class="key">"maskable"</span> }
+]</div>
+  </div>
+  <div>
+    <div style="font-size:14px;font-weight:800;margin-bottom:6px">index.html &lt;head&gt;</div>
+    <div class="code"><span class="cm">&lt;!-- iOS 主屏图标 --&gt;</span>
+&lt;link rel=<span class="key">"apple-touch-icon"</span> href=<span class="key">"/icons/apple-touch-icon.png"</span>&gt;
+
+<span class="cm">&lt;!-- 浏览器标签图标 --&gt;</span>
+&lt;link rel=<span class="key">"icon"</span> type=<span class="key">"image/png"</span> href=<span class="key">"/icons/favicon-32.png"</span>&gt;
+
+<span class="cm">&lt;!-- Web App 能力 --&gt;</span>
+&lt;meta name=<span class="key">"apple-mobile-web-app-capable"</span> content=<span class="key">"yes"</span>&gt;
+&lt;meta name=<span class="key">"theme-color"</span> content=<span class="key">"#16A34A"</span>&gt;</div>
+    <div class="note" style="margin-top:14px">📌 部署在 GitHub Pages 子路径时，路径需加仓库前缀；Vite <code>base</code> 与 manifest 路径保持一致。</div>
+  </div>
+</div>
+
+<!-- 交付清单 -->
+<div class="sec"><span class="num">05</span><h2>交付文件清单</h2><span class="line"></span></div>
+<div class="card">
+  <table>
+    <tr><th>文件</th><th>用途</th><th>状态</th></tr>
+    <tr><td><code>icons/icon-master.svg</code></td><td>1024×1024 矢量母版，可导入 Figma 编辑</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/icon-192.png</code> / <code>icon-512.png</code></td><td>PWA manifest 必需（any）</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/icon-maskable-192.png</code> / <code>-512.png</code></td><td>Android 自适应图标（maskable）</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/apple-touch-icon.png</code></td><td>iOS 主屏 180×180</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/favicon-32.png</code></td><td>浏览器标签页图标</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/a-ledger-sprout/</code></td><td>最终方案全尺寸 9 档 + maskable 2 档</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/_build_icons.py</code></td><td>再生成脚本（Pillow，改参数重跑）</td><td>✅ 已交付</td></tr>
+    <tr><td><code>icons/b-income-chart/</code>、<code>c-jian-seal/</code></td><td>未采用的备选方案，可留档或删除</td><td>📦 留档</td></tr>
+  </table>
+</div>
+
+<!-- 双端一致性 -->
+<div class="sec"><span class="num">06</span><h2>与 UI 设计稿的令牌对照</h2><span class="line"></span></div>
+<div class="card">
+  <table>
+    <tr><th>令牌（DESIGN.md V1.1）</th><th>UI 设计稿</th><th>APP 图标设计稿</th></tr>
+    <tr><td><code>primary / primary-dark</code></td><td>主按钮、结余卡渐变浅色端、收入绿</td><td>图标渐变终点、绿色柔光</td></tr>
+    <tr><td><code>brand-deep</code></td><td>结余卡渐变深色端、知乎/公众号图表深绿</td><td>图标渐变起点、浅底深绿强调文字</td></tr>
+    <tr><td><code>canvas / surface</code></td><td><code>#F5F5F7</code> / <code>#FFFFFF</code></td><td><code>--bg</code> / <code>--card</code> 同值</td></tr>
+    <tr><td><code>rounded.card</code></td><td>卡片 22px</td><td><code>--card-radius: 22px</code></td></tr>
+    <tr><td><code>rounded.icon</code></td><td>图标块 18px（列表内）</td><td>APP 图标 squircle 22.37%</td></tr>
+    <tr><td>字体栈</td><td>-apple-system / PingFang SC / Helvetica Neue / Microsoft YaHei</td><td>同左</td></tr>
+    <tr><td>🌿 叶子意象</td><td>空状态、个人页头像、设置项</td><td>账本顶部嫩芽</td></tr>
+  </table>
+  <div class="note" style="margin-top:18px">✅ 两稿共用一份 DESIGN.md 令牌：改令牌即全端联动；图标深绿端与公众号色同值但语义独立，不得据此推断渠道。</div>
+</div>
+
+<div class="foot">简账 Pocket Ledger · APP 图标设计稿（最终版）· 方案：账本嫩芽 · 依据 PRD V1.3 与 DESIGN.md V1.1 · 已含 Android maskable 适配</div>
+
+</div>
+</body>
+</html>
