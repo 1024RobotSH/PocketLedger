@@ -9,6 +9,15 @@
 .insights-page .expense-text {
   color: var(--expense);
 }
+.insights-page .warning-text {
+  color: var(--warning-ink);
+}
+.insights-page .wechat-text {
+  color: var(--wechat);
+}
+.insights-page .zhihu-text {
+  color: var(--zhihu);
+}
 
 .insights-loading,
 .insights-load-error {
@@ -261,7 +270,7 @@
 .category-statistics-trend-point strong {
   max-width: 100%;
   color: var(--ink);
-  font-size: 10px;
+  font-size: var(--font-micro);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -344,6 +353,99 @@
   display: block;
   margin-bottom: var(--space-section);
   padding: var(--space-xl);
+}
+
+/* 本期小结（环比/同比、分类变化、趋势与目标） */
+.insights-brief {
+  display: grid;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-section);
+  padding: var(--space-lg);
+}
+
+.insights-brief-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.insights-brief-sentence {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-body);
+  line-height: 1.7;
+}
+
+.insights-brief-yoy {
+  color: var(--ink-secondary);
+}
+
+.insights-brief-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--line);
+}
+
+.insights-brief-changes {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.insights-brief-changes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insights-brief-changes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  color: var(--ink);
+  font-size: var(--font-caption);
+}
+
+.insights-brief-change-name {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insights-brief-change-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.insights-brief-change-value small {
+  color: var(--ink-secondary);
+  font-size: var(--font-micro);
+}
+
+.insights-brief-note {
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  color: var(--ink-secondary);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+}
+
+/* 分区标题与上方卡片之间留出更清晰的间距 */
+.insights-page > .section-heading {
+  margin-top: var(--space-md);
 }
 
 .insights-summary-main {
@@ -486,6 +588,14 @@
 
 .expense-fill {
   background: var(--expense);
+}
+
+.wechat-fill {
+  background: var(--wechat);
+}
+
+.zhihu-fill {
+  background: var(--zhihu);
 }
 
 .chart-legend {
@@ -651,7 +761,7 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--ink);
-  font-size: 9px;
+  font-size: var(--font-micro);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1146,47 +1256,14 @@
   }
 }
 
-/* ========== 收入分类组选择器 ========== */
-.income-group-selector {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  padding: 0 var(--space-md);
-  margin-bottom: var(--space-sm);
-}
-
-.income-group-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--font-caption);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.income-group-chip:hover {
-  border-color: var(--primary);
-}
-
-.income-group-chip.is-selected {
-  background: var(--primary);
-  color: #ffffff;
-  border-color: var(--primary);
-  font-weight: 600;
-}
+/* ========== 收入分类选择器（复用 category-statistics-picker 样式） ========== */
 
 /* ========== 收入统计柱状图 ========== */
 .income-stat-chart {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-  gap: var(--space-md);
-  padding: var(--space-lg) var(--space-md);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+  padding: var(--space-lg) var(--space-xs);
   min-height: 200px;
 }
 
@@ -1194,7 +1271,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
+  min-width: 0;
   background: none;
   border: none;
   padding: 0;
@@ -1213,7 +1291,7 @@
 }
 
 .income-stat-bar-value {
-  font-size: var(--font-caption);
+  font-size: clamp(9px, 2.8vw, var(--font-caption));
   font-weight: 700;
   color: var(--income);
   font-variant-numeric: tabular-nums;
@@ -1247,8 +1325,8 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 11px;
-  color: var(--text-subtle);
+  font-size: var(--font-micro);
+  color: var(--ink-tertiary);
   line-height: 1.3;
 }
 
@@ -1324,7 +1402,7 @@
 
 .quick-link-label {
   flex: 1 1 auto;
-  font-size: 14px;
+  font-size: var(--font-body);
   font-weight: 600;
   color: var(--ink, #0f172a);
 }
@@ -1367,13 +1445,13 @@
 
 .monthly-balance-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-body-lg);
   font-weight: 700;
   color: var(--ink);
 }
 
 .monthly-balance-tag {
-  font-size: 11px;
+  font-size: var(--font-micro);
   font-weight: 500;
   color: var(--ink-secondary);
   background: var(--surface-elevated);
@@ -1391,7 +1469,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--ink-secondary);
 }
 
@@ -1427,12 +1505,12 @@
 }
 
 .mbc-grid-label {
-  font-size: 11px;
+  font-size: var(--font-micro);
   fill: var(--ink-tertiary, #94a3b8);
 }
 
 .mbc-x-label {
-  font-size: 11px;
+  font-size: var(--font-micro);
   fill: var(--ink-secondary, #64748b);
 }
 
@@ -1465,7 +1543,7 @@
 .monthly-balance-empty {
   padding: var(--space-lg) 0;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--font-caption);
   color: var(--ink-tertiary, #94a3b8);
 }
 
@@ -1493,12 +1571,12 @@
 }
 
 .income-total-card .supporting-text {
-  font-size: 13px;
+  font-size: var(--font-caption);
   color: var(--ink-secondary);
 }
 
 .income-total-amount {
-  font-size: 36px;
+  font-size: var(--font-balance);
   font-weight: 800;
   color: var(--income-color, #10b981);
   line-height: 1.2;
@@ -1506,7 +1584,7 @@
 }
 
 .income-total-sub {
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--ink-tertiary);
 }
 
@@ -1517,7 +1595,7 @@
 
 .income-chart-title {
   margin: 0 0 16px;
-  font-size: 15px;
+  font-size: var(--font-body-lg);
   font-weight: 700;
   color: var(--ink);
 }
@@ -1539,13 +1617,13 @@
 }
 
 .donut-center-value {
-  font-size: 15px;
+  font-size: var(--font-body-lg);
   font-weight: 700;
   fill: var(--ink);
 }
 
 .donut-center-label {
-  font-size: 10px;
+  font-size: var(--font-micro);
   fill: var(--ink-tertiary);
 }
 
@@ -1564,7 +1642,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-caption);
 }
 
 .income-donut-legend-item .legend-dot {
@@ -1620,15 +1698,16 @@
 
 .income-source-name {
   flex: 1 1 auto;
-  font-size: 14px;
+  font-size: var(--font-body);
   font-weight: 500;
   color: var(--ink);
 }
 
 .income-source-amount {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
+  font-size: var(--font-body);
+  font-weight: 700;
+  color: var(--income);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 375px) {
@@ -1665,7 +1744,7 @@
 }
 
 .expense-total-amount {
-  font-size: 32px;
+  font-size: var(--font-balance);
   font-weight: 800;
   color: var(--expense-color, #ef4444);
   line-height: 1.15;
@@ -1673,14 +1752,14 @@
 }
 
 .expense-total-sub-strong {
-  font-size: 22px;
+  font-size: var(--font-title-sub);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--expense);
   line-height: 1.2;
 }
 
 .expense-total-sub {
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--ink-tertiary);
 }
 
@@ -1726,15 +1805,16 @@
 }
 
 .expense-rank-name {
-  font-size: 13px;
+  font-size: var(--font-caption);
   color: var(--ink);
   min-width: 52px;
 }
 
 .expense-rank-amount {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+  font-size: var(--font-caption);
+  font-weight: 700;
+  color: var(--expense);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -1775,7 +1855,7 @@
 }
 
 .side-total-amount {
-  font-size: 32px;
+  font-size: var(--font-balance);
   font-weight: 800;
   color: var(--income-color, #10b981);
   line-height: 1.2;
@@ -1790,7 +1870,7 @@
 }
 
 .side-source-chip {
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--ink-secondary);
   padding: 4px 10px;
   border-radius: 999px;
@@ -1798,7 +1878,7 @@
 }
 
 .side-change {
-  font-size: 12px;
+  font-size: var(--font-caption);
   font-weight: 600;
   margin-top: 2px;
 }
@@ -1819,7 +1899,7 @@
 }
 
 .side-trend-range {
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--ink-tertiary);
 }
 
@@ -1837,9 +1917,11 @@
 
 .side-trend-legend {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
-  font-size: 12px;
-  color: var(--ink-secondary);
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--ink);
   margin-bottom: 8px;
 }
 
@@ -1849,22 +1931,29 @@
   gap: 6px;
 }
 
-.side-trend-line-solid {
+.side-trend-line-solid,
+.side-trend-line-dash,
+.side-trend-line-dot {
   display: inline-block;
-  width: 20px;
-  height: 2px;
+  width: 22px;
+  height: 3px;
   border-radius: 2px;
+  flex: none;
 }
 
 .side-trend-line-dash {
-  display: inline-block;
-  width: 20px;
-  height: 2px;
-  border-radius: 2px;
   background: repeating-linear-gradient(
     to right,
-    currentColor 0 6px,
-    transparent 6px 10px
+    currentColor 0 7px,
+    transparent 7px 11px
+  ) !important;
+}
+
+.side-trend-line-dot {
+  background: repeating-linear-gradient(
+    to right,
+    currentColor 0 3px,
+    transparent 3px 7px
   ) !important;
 }
 
@@ -1881,14 +1970,15 @@
 }
 
 .side-target-label {
-  font-size: 13px;
+  font-size: var(--font-caption);
   color: var(--ink-secondary);
 }
 
 .side-target-rate {
-  font-size: 18px;
+  font-size: var(--font-section);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--income);
+  font-variant-numeric: tabular-nums;
 }
 
 .side-target-bar-wrap {
@@ -1903,4 +1993,140 @@
   background: var(--income-color, #10b981);
   border-radius: 3px;
   transition: width 0.3s ease;
+}
+
+.side-target-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: 8px;
+  color: var(--ink-secondary);
+  font-size: var(--font-caption);
+}
+
+/* 年度报告：未满整年时的截止日期提示 */
+.yearly-report-cutoff {
+  margin: var(--space-sm) 0 0;
+}
+
+/* 渠道表现：概览、平台对比与洞察 */
+.channel-overview-card {
+  padding: var(--space-xl);
+}
+
+.channel-overview-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--line);
+}
+
+.channel-overview-head strong {
+  font-size: var(--font-title-sub);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.channel-overview-card .channel-metrics {
+  padding-bottom: 0;
+}
+
+.channel-subheading {
+  margin: var(--space-lg) 0 0;
+  color: var(--ink-secondary);
+  font-size: var(--font-micro);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.channel-subheading + .channel-metrics {
+  padding-top: var(--space-sm);
+}
+
+.channel-compare-scroll {
+  overflow-x: auto;
+  padding-top: var(--space-sm);
+}
+
+.channel-compare-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(28px, 1fr);
+  align-items: end;
+  gap: var(--space-sm);
+  min-width: 100%;
+}
+
+.channel-compare-chart.is-single {
+  justify-items: center;
+}
+
+.channel-compare-chart.is-single .channel-compare-bars {
+  height: 150px;
+  gap: 8px;
+}
+
+.channel-compare-chart.is-single .channel-compare-bar {
+  width: 26px;
+}
+
+.channel-compare-chart.is-single .channel-compare-month {
+  font-size: var(--font-caption);
+  font-weight: 600;
+}
+
+.channel-compare-group {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.channel-compare-bars {
+  display: flex;
+  height: 120px;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.channel-compare-bar {
+  display: block;
+  width: 10px;
+  border-radius: 4px 4px 0 0;
+  min-height: 2px;
+  opacity: 0.9;
+}
+
+.channel-compare-bar.source-wechat {
+  background: var(--income);
+}
+
+.channel-compare-bar.source-zhihu {
+  background: var(--zhihu);
+}
+
+.channel-compare-month {
+  color: var(--ink-secondary);
+  font-size: var(--font-micro);
+  white-space: nowrap;
+}
+
+.channel-insights {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--ink);
+  font-size: var(--font-caption);
+  line-height: 1.6;
+}
+
+.channel-insights li::marker {
+  color: var(--primary);
+}
+
+.channel-insights .insight-emphasis {
+  font-weight: 800;
 }

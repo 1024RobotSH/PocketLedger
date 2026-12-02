@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Plus, Sprout } from 'lucide-react'
 import type { HomeDashboardData } from '../services/transactionService'
+import { INCOME_GROUP_META } from '../services/statisticsService'
 import {
   getCurrentLocalMonth,
   getHomeDashboard,
@@ -137,11 +138,13 @@ function HomePage({
                 <div className="transaction-description">
                   <div className="transaction-title-row">
                     <h3>{category.name}</h3>
-                    {incomeSource && (
-                      <span className="transaction-source">
-                        {incomeSource.name}
-                      </span>
-                    )}
+                    {transaction.type === 'income' &&
+                      (incomeSource || category.incomeGroup) && (
+                        <span className="transaction-source">
+                          {incomeSource?.name ??
+                            INCOME_GROUP_META[category.incomeGroup ?? 'other'].name}
+                        </span>
+                      )}
                   </div>
                   <p>
                     {transaction.note || '—'}
@@ -206,9 +209,10 @@ function SummaryCard({
   sideTarget?: number
 }) {
   const rateInfo = calculateSavingsRate(income, balance)
-  const totalPct = totalTarget
-    ? ((income / totalTarget) * 100).toFixed(2)
-    : undefined
+  const totalPct =
+    totalTarget && totalTarget > 0
+      ? (income / totalTarget) * 100
+      : undefined
   return (
     <section className="summary-card" aria-label="本月收支总览">
       <div className="summary-header">
@@ -254,7 +258,11 @@ function SummaryCard({
             )}
           </p>
           {totalPct !== undefined && (
-            <p className="summary-goal-progress">完成 {totalPct}%</p>
+            <p
+              className={`summary-goal-progress${totalPct >= 100 ? ' is-done' : ''}`}
+            >
+              完成 {totalPct.toFixed(2)}%
+            </p>
           )}
         </div>
         <div>

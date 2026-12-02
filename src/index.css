@@ -39,12 +39,46 @@
   --purple-tint: #ede9fe;
   --warning-bg: #fef3c7;
   --warning-ink: #92400e;
+  --text: var(--ink);
+  --text-muted: var(--ink-secondary);
+  --text-subtle: var(--ink-tertiary);
+  --ink-tertiary: #94a3b8;
+  --surface-elevated: #f1f5f9;
+  --surface-elevated-hover: #e2e8f0;
+  --border-color: var(--line);
+  --income-color: var(--income);
+  --expense-color: var(--expense);
+  --card-gradient: linear-gradient(
+    160deg,
+    #ffffff 0%,
+    #f8fbf9 52%,
+    #f1f7f3 100%
+  );
+  --card-income-gradient: linear-gradient(
+    160deg,
+    #ffffff 0%,
+    #f3fbf6 55%,
+    #e7f6ee 100%
+  );
+  --card-expense-gradient: linear-gradient(
+    160deg,
+    #ffffff 0%,
+    #fef7f7 55%,
+    #fbeaea 100%
+  );
+  --home-summary-gradient: linear-gradient(
+    145deg,
+    #ffffff 0%,
+    #f1fbf5 48%,
+    #dcf5e6 100%
+  );
 
   --font-hero: 44px;
   --font-balance: 34px;
   --font-title: 26px;
   --font-title-sub: 22px;
   --font-section: 19px;
+  --font-body-lg: 16px;
   --font-body: 14px;
   --font-caption: 12px;
   --font-micro: 11px;
@@ -89,6 +123,33 @@
   --purple-tint: #2e2445;
   --warning-bg: #3a2e10;
   --warning-ink: #fcd34d;
+  --ink-tertiary: #71717a;
+  --surface-elevated: #2a2a2d;
+  --surface-elevated-hover: #38383a;
+  --card-gradient: linear-gradient(
+    160deg,
+    #1f2021 0%,
+    #1c1e1d 55%,
+    #191c1a 100%
+  );
+  --card-income-gradient: linear-gradient(
+    160deg,
+    #1d2220 0%,
+    #1a241f 55%,
+    #16261d 100%
+  );
+  --card-expense-gradient: linear-gradient(
+    160deg,
+    #211e1e 0%,
+    #251b1b 55%,
+    #2a1818 100%
+  );
+  --home-summary-gradient: linear-gradient(
+    145deg,
+    #1b2721 0%,
+    #17231d 55%,
+    #122019 100%
+  );
 
   color-scheme: dark;
 }

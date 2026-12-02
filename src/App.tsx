@@ -37,12 +37,14 @@ import IncomeTargetPage from './pages/IncomeTargetPage'
 import InsightsRulesPage from './pages/InsightsRulesPage'
 import {
   CategoryStatisticsPage,
+  ChannelPerformancePage,
   ExpenseAnalysisPage,
   ExpensePage,
   IncomeAnalysisPage,
   InsightsPage,
   SideIncomeAnalysisPage,
   SideIncomePage,
+  YearlyReportPage,
 } from './pages/InsightsPage'
 import RecycleBinPage from './pages/RecycleBinPage'
 import { database } from './database/db'
@@ -192,6 +194,10 @@ function AppShell() {
               element={<SideIncomeAnalysisPage showEmoji={showEmoji} />}
             />
             <Route
+              path="/channel-performance"
+              element={<ChannelPerformancePage showEmoji={showEmoji} />}
+            />
+            <Route
               path="/income"
               element={<SideIncomePage showEmoji={showEmoji} />}
             />
@@ -204,6 +210,7 @@ function AppShell() {
               element={<CategoryStatisticsPage showEmoji={showEmoji} />}
             />
             <Route path="/insights" element={<InsightsPage showEmoji={showEmoji} />} />
+            <Route path="/yearly-report" element={<YearlyReportPage showEmoji={showEmoji} />} />
             <Route path="/insight-results" element={<InsightResultPage showEmoji={showEmoji} />} />
             <Route
               path="/profile"
@@ -375,7 +382,7 @@ function ProfilePage({
 
       <section className="card profile-card" aria-labelledby="manage-title">
         <h2 className="card-heading" id="manage-title">
-          基本设置
+          功能设置
         </h2>
         <ProfileAction
           icon={<Tags aria-hidden="true" />}
@@ -386,6 +393,11 @@ function ProfilePage({
           icon={<WalletCards aria-hidden="true" />}
           label="收入渠道管理"
           onClick={() => navigate('/income-sources')}
+        />
+        <ProfileAction
+          icon={<TrendingUp aria-hidden="true" />}
+          label="渠道表现"
+          onClick={() => navigate('/channel-performance')}
         />
         <ProfileAction
           icon={<ChartNoAxesCombined aria-hidden="true" />}
@@ -405,7 +417,7 @@ function ProfilePage({
         />
         <ProfileAction
           icon={<Settings aria-hidden="true" />}
-          label="设置"
+          label="基本设置"
           onClick={() => navigate('/settings')}
         />
         <ProfileAction
@@ -464,7 +476,7 @@ function SettingsPage({
   return (
     <section aria-labelledby="settings-title">
       <PageHeader
-        title="设置"
+        title="基本设置"
         subtitle="个性偏好与目标管理"
         showEmoji={showEmoji}
         onBack={() => navigate(-1)}
@@ -684,7 +696,7 @@ function InsightResultPage({ showEmoji }: { showEmoji: boolean }) {
       <section aria-label="消费洞察结果" className="card consumption-insights-card">
         {loadError ? (
           <div className="consumption-insights-empty">
-            <p role="alert">暂无分析结果</p>
+            <p role="alert">暂无</p>
             <small>{loadError}</small>
             <button
               className="text-button"
@@ -704,7 +716,7 @@ function InsightResultPage({ showEmoji }: { showEmoji: boolean }) {
         ) : analysis.items.length === 0 ? (
           <p className="consumption-insights-empty">
             {showEmoji && <span aria-hidden="true">🌱 </span>}
-            暂无可触发的分析，持续记录即可发现消费变化
+            暂无
           </p>
         ) : (
           <ul className="consumption-insight-list">

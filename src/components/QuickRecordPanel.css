@@ -236,7 +236,7 @@
 
 .category-choice-scope {
   color: var(--ink-secondary);
-  font-size: 9px;
+  font-size: var(--font-micro);
   line-height: 1;
 }
 

@@ -231,6 +231,13 @@ export function resolveStatisticsPeriod(
     comparisonStartDate = `${Number(year) - 1}-01-01`
     comparisonEndDate = `${Number(year) - 1}-12-31`
   } else if (range === 'custom' && customRange) {
+    if (
+      !isValidDateString(customRange.startDate) ||
+      !isValidDateString(customRange.endDate) ||
+      customRange.startDate > customRange.endDate
+    ) {
+      throw new Error('自定义统计范围无效')
+    }
     startDate = customRange.startDate
     endDate = customRange.endDate
     const days = daysBetween(startDate, endDate) + 1
@@ -277,8 +284,19 @@ export async function getOverviewStatistics(
   customRange?: { startDate: string; endDate: string },
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
   now = new Date(),
+  comparisonRange?: { startDate: string; endDate: string },
 ): Promise<OverviewStatistics> {
-  const period = resolveStatisticsPeriod(range, customRange, now)
+  const basePeriod = resolveStatisticsPeriod(range, customRange, now)
+  // 年度报告等场景需要严格的整年对整年，允许显式指定对比区间
+  const period: StatisticsPeriod = comparisonRange
+    ? {
+        ...basePeriod,
+        comparisonStartDate: comparisonRange.startDate,
+        comparisonEndDate: comparisonRange.endDate,
+        comparisonDays:
+          daysBetween(comparisonRange.startDate, comparisonRange.endDate) + 1,
+      }
+    : basePeriod
   const data = await loadData(repositories)
   const currentTransactions = withinPeriod(data.transactions, period.startDate, period.endDate)
   const previousTransactions = withinPeriod(
@@ -307,7 +325,10 @@ export async function getOverviewStatistics(
     previousTransactions.filter((transaction) => transaction.type === 'expense'),
   )
   const incomeMonths = aggregateByMonth(incomeTransactions)
-  const monthRanges = getMonthRanges(period.startDate, period.endDate)
+  const monthRanges = limitMonthRanges(
+    getMonthRanges(period.startDate, period.endDate),
+    range,
+  )
   const monthlyTrend = monthRanges.map(({ month, startDate, endDate }) => {
     const transactions = withinPeriod(data.transactions, startDate, endDate)
     return {
@@ -575,24 +596,32 @@ export async function getSideIncomeStatistics(
   const periodIncomeTransactions = periodIncome.filter(
     (transaction) => transaction.type === 'income',
   )
-  const monthRanges = getMonthRanges(period.startDate, period.endDate)
+  const monthRanges = limitMonthRanges(
+    getMonthRanges(period.startDate, period.endDate),
+    range,
+  )
   const monthlyTrend = monthRanges.map(({ month, startDate, endDate }) => {
     const monthTransactions = withinPeriod(
-      periodSideIncome,
+      periodIncomeTransactions,
       startDate,
       endDate,
     )
     const sources: Record<string, number> = {}
     for (const transaction of monthTransactions) {
-      const sourceId = transaction.incomeSourceId
-      if (!sourceId) continue
-      sources[sourceId] = addSafe(sources[sourceId] ?? 0, transaction.amount)
+      const group = data.categoriesById.get(transaction.categoryId)?.incomeGroup
+      // 基础收入不属于副业收入
+      if (group === 'basic') continue
+      // 没有渠道 ID 的分类（如「其他收入」分组）按收入分组归集，
+      // 保证趋势图与按分组统计的卡片口径一致
+      const key = transaction.incomeSourceId ?? group
+      if (!key) continue
+      sources[key] = addSafe(sources[key] ?? 0, transaction.amount)
     }
     return {
       month,
       startDate,
       endDate,
-      amount: sum(monthTransactions),
+      amount: Object.values(sources).reduce((total, value) => addSafe(total, value), 0),
       sources,
     }
   })
@@ -883,22 +912,23 @@ function aggregateGroups(
   sortByAmount = true,
 ): StatisticsGroup[] {
   const groups = new Map<string, { name: string; icon: string; amount: number; count: number; latestDate: string }>()
+  // 收入渠道统计：未指定渠道时回退到分类组（如基础收入），避免出现「未指定渠道」
+  const sourceKeyOf = (transaction: Transaction) =>
+    by === 'category'
+      ? transaction.categoryId
+      : transaction.incomeSourceId ??
+        categories.get(transaction.categoryId)?.incomeGroup ??
+        'no-source'
   const previousAmounts = new Map<string, number>()
   for (const transaction of previousTransactions ?? []) {
-    const key =
-      by === 'category'
-        ? transaction.categoryId
-        : transaction.incomeSourceId ?? 'no-source'
+    const key = sourceKeyOf(transaction)
     previousAmounts.set(
       key,
       addSafe(previousAmounts.get(key) ?? 0, transaction.amount),
     )
   }
   for (const transaction of transactions) {
-    const key =
-      by === 'category'
-        ? transaction.categoryId
-        : transaction.incomeSourceId ?? 'no-source'
+    const key = sourceKeyOf(transaction)
     let name: string
     let icon: string
     if (by === 'category') {
@@ -906,14 +936,20 @@ function aggregateGroups(
       if (!category) throw new Error(`账单 ${transaction.id} 关联的分类不存在`)
       name = category.name
       icon = category.icon
-    } else if (key === 'no-source') {
-      name = '未指定渠道'
-      icon = '—'
-    } else {
-      const source = sources.get(key)
+    } else if (transaction.incomeSourceId) {
+      const source = sources.get(transaction.incomeSourceId)
       if (!source) throw new Error(`账单 ${transaction.id} 关联的收入渠道不存在`)
       name = source.name
       icon = source.icon
+    } else {
+      const group = categories.get(transaction.categoryId)?.incomeGroup
+      if (group) {
+        name = INCOME_GROUP_META[group].name
+        icon = INCOME_GROUP_META[group].icon
+      } else {
+        name = '未指定渠道'
+        icon = '—'
+      }
     }
     const current = groups.get(key) ?? { name, icon, amount: 0, count: 0, latestDate: '' }
     current.amount = addSafe(current.amount, transaction.amount)
@@ -950,7 +986,7 @@ function aggregateGroups(
   return result
 }
 
-const INCOME_GROUP_META: Readonly<Record<IncomeCategoryGroup, { name: string; icon: string; order: number }>> = {
+export const INCOME_GROUP_META: Readonly<Record<IncomeCategoryGroup, { name: string; icon: string; order: number }>> = {
   basic: { name: '基础收入', icon: '💼', order: 0 },
   wechat: { name: '公众号', icon: '📣', order: 1 },
   zhihu: { name: '知乎平台', icon: '✒️', order: 2 },
@@ -1085,6 +1121,24 @@ function startOfIsoWeek(date: string): string {
 function weekday(date: string): number {
   const [year, month, day] = date.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+}
+
+// 滚动月份范围按 30 天/月计算，首尾可能跨 13 个自然月；
+// 趋势图只保留最近 N 个自然月，保证「12个月」始终显示 12 个点。
+function limitMonthRanges<T>(months: T[], range: StatisticsRange): T[] {
+  const limit =
+    range === '1-month'
+      ? 1
+      : range === '3-months'
+        ? 3
+        : range === '6-months'
+          ? 6
+          : range === '12-months'
+            ? 12
+            : range === '24-months'
+              ? 24
+              : months.length
+  return months.slice(-limit)
 }
 
 function getMonthRanges(
@@ -1246,6 +1300,17 @@ function addDays(date: string, amount: number): string {
     String(result.getUTCMonth() + 1).padStart(2, '0'),
     String(result.getUTCDate()).padStart(2, '0'),
   ].join('-')
+}
+
+function isValidDateString(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  )
 }
 
 function daysBetween(startDate: string, endDate: string): number {

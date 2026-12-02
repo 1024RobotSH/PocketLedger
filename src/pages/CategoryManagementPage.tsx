@@ -22,6 +22,7 @@ import {
   type ManagedIncomeSource,
 } from '../services/managementService'
 import { compareIncomeCategories } from '../repositories/categoryRepository'
+import EmojiPicker from '../components/EmojiPicker'
 import { categoryIcon } from '../utils/categoryIcon'
 import './ManagementPage.css'
 
@@ -490,6 +491,13 @@ export function CategoryManagementPage({
                 value={draft.color}
               />
             </label>
+          </div>
+          <div className="management-emoji-field">
+            <span>常用图标</span>
+            <EmojiPicker
+              value={draft.icon}
+              onChange={(icon) => setDraft((current) => ({ ...current, icon }))}
+            />
           </div>
           <div className="management-form-actions">
             <button className="secondary-button" onClick={closeForm} type="button">

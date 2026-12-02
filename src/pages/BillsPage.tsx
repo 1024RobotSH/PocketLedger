@@ -18,6 +18,7 @@ import {
   type BillListPage,
 } from '../services/billService'
 import { deleteBill, restoreBill } from '../services/billService'
+import { INCOME_GROUP_META } from '../services/statisticsService'
 import { categoryIcon } from '../utils/categoryIcon'
 import './BillsPage.css'
 
@@ -265,11 +266,15 @@ function BillsPage({ showEmoji, onToast }: BillsPageProps) {
                           <span className="bill-list-description">
                             <span className="bill-list-title">
                               <strong>{item.category.name}</strong>
-                              {item.incomeSource && (
-                                <span className="bill-list-source">
-                                  {item.incomeSource.name}
-                                </span>
-                              )}
+                              {item.transaction.type === 'income' &&
+                                (item.incomeSource || item.category.incomeGroup) && (
+                                  <span className="bill-list-source">
+                                    {item.incomeSource?.name ??
+                                      INCOME_GROUP_META[
+                                        item.category.incomeGroup ?? 'other'
+                                      ].name}
+                                  </span>
+                                )}
                             </span>
                             <span className="bill-list-note">
                               {item.transaction.note || '—'}
@@ -301,7 +306,7 @@ function BillsPage({ showEmoji, onToast }: BillsPageProps) {
             </div>
           ) : (
             <section className="card bills-empty">
-              <p>{hasAnyFilter(parsedFilters.filters) ? '没有符合条件的账单' : '暂无账单记录'}</p>
+              <p>暂无</p>
               {hasAnyFilter(parsedFilters.filters) && (
                 <button
                   className="text-button"

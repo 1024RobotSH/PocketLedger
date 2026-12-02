@@ -43,46 +43,40 @@ describe('statisticsService', () => {
     await db.delete()
   })
 
-  it('resolves day, week, month, year and custom periods across boundaries', () => {
+  it('resolves calendar and rolling statistics periods', () => {
     const now = new Date(2026, 0, 15, 12)
 
-    expect(resolveStatisticsPeriod('1-month', undefined, now)).toMatchObject({
+    expect(resolveStatisticsPeriod('day', undefined, now)).toMatchObject({
       startDate: '2026-01-15',
       endDate: '2026-01-15',
       comparisonStartDate: '2026-01-14',
       comparisonEndDate: '2026-01-14',
       days: 1,
     })
-    expect(resolveStatisticsPeriod('3-months', undefined, now)).toMatchObject({
+    expect(resolveStatisticsPeriod('week', undefined, now)).toMatchObject({
       startDate: '2026-01-12',
       endDate: '2026-01-18',
       comparisonStartDate: '2026-01-05',
       comparisonEndDate: '2026-01-11',
       days: 7,
     })
-    expect(resolveStatisticsPeriod('6-months', undefined, now)).toMatchObject({
+    expect(resolveStatisticsPeriod('month', undefined, now)).toMatchObject({
       startDate: '2026-01-01',
       endDate: '2026-01-31',
       comparisonStartDate: '2025-12-01',
       comparisonEndDate: '2025-12-31',
       days: 31,
     })
-    expect(resolveStatisticsPeriod('12-months', undefined, now)).toMatchObject({
+    expect(resolveStatisticsPeriod('year', undefined, now)).toMatchObject({
       startDate: '2026-01-01',
-      endDate: '2026-01-15',
+      endDate: '2026-12-31',
       comparisonStartDate: '2025-01-01',
-      comparisonEndDate: '2025-01-15',
-      days: 15,
+      comparisonEndDate: '2025-12-31',
+      days: 365,
     })
-    expect(resolveStatisticsPeriod('12-months', undefined, new Date(2024, 1, 29, 12)))
-      .toMatchObject({
-        startDate: '2024-01-01',
-        endDate: '2024-02-29',
-        comparisonEndDate: '2023-02-28',
-      })
     expect(
       resolveStatisticsPeriod(
-        '24-months',
+        'custom',
         { startDate: '2025-12-30', endDate: '2026-01-02' },
         now,
       ),
@@ -93,9 +87,22 @@ describe('statisticsService', () => {
       comparisonEndDate: '2025-12-29',
       days: 4,
     })
+    // 滚动月份用于洞察/渠道表现：固定 30 天/月，结束于今天
+    for (const [range, days] of [
+      ['1-month', 30],
+      ['3-months', 90],
+      ['6-months', 180],
+      ['12-months', 360],
+      ['24-months', 720],
+    ] as const) {
+      const period = resolveStatisticsPeriod(range, undefined, now)
+      expect(period.endDate).toBe('2026-01-15')
+      expect(period.days).toBe(days)
+      expect(period.comparisonDays).toBe(days)
+    }
     expect(() =>
       resolveStatisticsPeriod(
-        '24-months',
+        'custom',
         { startDate: '2026-02-30', endDate: '2026-03-01' },
         now,
       ),
@@ -145,7 +152,7 @@ describe('statisticsService', () => {
     })
 
     const overview = await getOverviewStatistics(
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2026, 0, 15, 12),
@@ -170,7 +177,7 @@ describe('statisticsService', () => {
     })
     expect(overview.highestExpense?.id).toBe('expense-jan')
     expect(overview.incomeSources.map(({ id }) => id)).toEqual([
-      'no-source',
+      'basic',
       'wechat',
     ])
     expect(overview.dailyExpenseTrend).toHaveLength(31)
@@ -211,7 +218,7 @@ describe('statisticsService', () => {
 
     const category = await getCategoryStatistics(
       'expense-food',
-      '3-months',
+      'week',
       undefined,
       repositories,
       new Date(2026, 0, 15, 12),
@@ -224,7 +231,7 @@ describe('statisticsService', () => {
       averageAmount: 2500,
       previousTotal: 1000,
       changeRate: 400,
-      trendGranularity: '1-month',
+      trendGranularity: 'day',
     })
     expect(category?.dailyAverage).toBe(5000 / 7)
     expect(category?.trend).toHaveLength(7)
@@ -237,14 +244,14 @@ describe('statisticsService', () => {
   it('uses monthly buckets for yearly views and weekly buckets for longer custom ranges', async () => {
     const year = await getCategoryStatistics(
       'expense-food',
-      '12-months',
+      'year',
       undefined,
       repositories,
       new Date(2026, 11, 15, 12),
     )
     const custom = await getCategoryStatistics(
       'expense-food',
-      '24-months',
+      'custom',
       { startDate: '2026-10-01', endDate: '2026-11-09' },
       repositories,
       new Date(2026, 11, 15, 12),
@@ -252,7 +259,7 @@ describe('statisticsService', () => {
 
     expect(year?.trendGranularity).toBe('month')
     expect(year?.trend).toHaveLength(12)
-    expect(custom?.trendGranularity).toBe('3-months')
+    expect(custom?.trendGranularity).toBe('week')
     expect(custom?.trend[0]).toMatchObject({
       startDate: '2026-10-01',
       endDate: '2026-10-04',
@@ -267,7 +274,7 @@ describe('statisticsService', () => {
     })
 
     const overview = await getOverviewStatistics(
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2026, 0, 15, 12),
@@ -293,7 +300,7 @@ describe('statisticsService', () => {
     })
 
     const overview = await getOverviewStatistics(
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2021, 0, 15, 12),
@@ -325,7 +332,7 @@ describe('statisticsService', () => {
     })
 
     const monthly = await getOverviewStatistics(
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2026, 1, 12, 12),
@@ -400,7 +407,7 @@ describe('statisticsService', () => {
     })
 
     const side = await getSideIncomeStatistics(
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2026, 0, 15, 12),
@@ -428,7 +435,7 @@ describe('statisticsService', () => {
     ])
     const salaryStatistics = await getCategoryStatistics(
       'income-salary',
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2026, 0, 15, 12),
@@ -441,7 +448,7 @@ describe('statisticsService', () => {
     })
     const channelCategory = await getCategoryStatistics(
       'wechat-traffic',
-      '6-months',
+      'month',
       undefined,
       repositories,
       new Date(2026, 0, 15, 12),
@@ -449,7 +456,7 @@ describe('statisticsService', () => {
     expect(channelCategory?.sourceName).toBe('公众号')
 
     const dailySide = await getSideIncomeStatistics(
-      '1-month',
+      'day',
       undefined,
       repositories,
       new Date(2026, 0, 3, 12),

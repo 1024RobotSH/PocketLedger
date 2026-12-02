@@ -9,9 +9,11 @@ import { X } from 'lucide-react'
 import type {
   Category,
   IncomeCategoryGroup,
+  IncomeSource,
   TransactionType,
 } from '../database/types'
 import { CategoryRepository } from '../repositories/categoryRepository'
+import { IncomeSourceRepository } from '../repositories/incomeSourceRepository'
 import { SettingsRepository } from '../repositories/settingsRepository'
 import {
   createTransaction,
@@ -30,6 +32,7 @@ interface QuickRecordPanelProps {
 }
 
 const categoryRepository = new CategoryRepository()
+const incomeSourceRepository = new IncomeSourceRepository()
 const settingsRepository = new SettingsRepository()
 
 const incomeGroupMeta: ReadonlyArray<{
@@ -43,6 +46,10 @@ const incomeGroupMeta: ReadonlyArray<{
   { group: 'other', label: '其他收入', emoji: '🧩' },
 ]
 
+function isIncomeGroupKey(value: string): value is IncomeCategoryGroup {
+  return incomeGroupMeta.some(({ group }) => group === value)
+}
+
 function QuickRecordPanel({
   showEmoji,
   onClose,
@@ -55,7 +62,8 @@ function QuickRecordPanel({
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [categories, setCategories] = useState<Category[]>([])
-  const [incomeGroup, setIncomeGroup] = useState<IncomeCategoryGroup>('basic')
+  const [sources, setSources] = useState<IncomeSource[]>([])
+  const [incomeSelection, setIncomeSelection] = useState<string>('basic')
   const [transactionDate, setTransactionDate] = useState(getCurrentLocalDate)
   const [transactionTime, setTransactionTime] = useState(getCurrentLocalTime)
   const [note, setNote] = useState('')
@@ -89,10 +97,31 @@ function QuickRecordPanel({
 
   useEffect(() => {
     let active = true
-    const recentCategoryKey = `recentCategory.${type}.${type === 'income' ? incomeGroup : ''}`
+    incomeSourceRepository
+      .list(true)
+      .then((result) => {
+        if (active) setSources(result)
+      })
+      .catch(() => {
+        /* 渠道读取失败时仅展示内置分组 */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const recentCategoryKey = `recentCategory.${type}.${type === 'income' ? incomeSelection : ''}`
     const categoriesRequest =
       type === 'income'
-        ? categoryRepository.listByIncomeGroup(incomeGroup)
+        ? isIncomeGroupKey(incomeSelection)
+          ? categoryRepository.listByIncomeGroup(incomeSelection)
+          : categoryRepository
+              .listByType('income')
+              .then((items) =>
+                items.filter((category) => category.sourceId === incomeSelection),
+              )
         : categoryRepository.listByType(type)
 
     Promise.all([
@@ -121,7 +150,7 @@ function QuickRecordPanel({
     return () => {
       active = false
     }
-  }, [type, incomeGroup])
+  }, [type, incomeSelection])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -138,8 +167,8 @@ function QuickRecordPanel({
     setSaveFailed(false)
   }
 
-  const handleGroupChange = (nextGroup: IncomeCategoryGroup) => {
-    setIncomeGroup(nextGroup)
+  const handleSelectionChange = (nextSelection: string) => {
+    setIncomeSelection(nextSelection)
     setCategoryId('')
     setError('')
     setSaveFailed(false)
@@ -218,6 +247,11 @@ function QuickRecordPanel({
     if (event.target === event.currentTarget && !saving) onClose()
   }
 
+  // 新增的自定义收入渠道也会出现在收入分类选择中
+  const customSources = sources.filter(
+    (source) => !isIncomeGroupKey(source.id),
+  )
+
   return (
     <div
       className="quick-record-backdrop"
@@ -286,18 +320,30 @@ function QuickRecordPanel({
 
           {type === 'income' && (
             <fieldset className="income-source-section">
-              <legend>收入分类组</legend>
+              <legend>收入分类</legend>
               <div className="source-chips">
                 {incomeGroupMeta.map(({ group, label, emoji }) => (
                   <button
-                    aria-pressed={incomeGroup === group}
-                    className={`source-chip${incomeGroup === group ? ' is-selected' : ''}`}
+                    aria-pressed={incomeSelection === group}
+                    className={`source-chip${incomeSelection === group ? ' is-selected' : ''}`}
                     key={group}
-                    onClick={() => handleGroupChange(group)}
+                    onClick={() => handleSelectionChange(group)}
                     type="button"
                   >
                     <span aria-hidden="true">{emoji}</span>
                     <span>{label}</span>
+                  </button>
+                ))}
+                {customSources.map((source) => (
+                  <button
+                    aria-pressed={incomeSelection === source.id}
+                    className={`source-chip${incomeSelection === source.id ? ' is-selected' : ''}`}
+                    key={source.id}
+                    onClick={() => handleSelectionChange(source.id)}
+                    type="button"
+                  >
+                    <span aria-hidden="true">{source.icon}</span>
+                    <span>{source.name}</span>
                   </button>
                 ))}
               </div>

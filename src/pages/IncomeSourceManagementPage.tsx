@@ -6,8 +6,10 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Trash2,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import EmojiPicker from '../components/EmojiPicker'
 import {
   ManagementService,
   type IncomeSourceDraft,
@@ -141,6 +143,26 @@ export function IncomeSourceManagementPage({
     (source) => source.id === detailsSourceId,
   )
 
+  const handleDelete = async (source: ManagedIncomeSource) => {
+    const confirmed = window.confirm(
+      `删除「${source.name}」将永久删除该渠道、其专属分类及 ${source.transactionCount} 笔关联收入账单，相关统计与趋势也会一并清除，且无法恢复。确定继续吗？`,
+    )
+    if (!confirmed) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await management.deleteIncomeSource(source.id)
+      setDetailsSourceId(undefined)
+      await refresh()
+      setNotice('收入渠道及其数据已删除')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '删除收入渠道失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="management-page" aria-labelledby="source-management-title">
       <header className="secondary-page-header">
@@ -154,7 +176,7 @@ export function IncomeSourceManagementPage({
             <ArrowLeft size={20} aria-hidden="true" />
             <h1 className="page-title" id="source-management-title">收入渠道管理</h1>
           </button>
-          <p className="page-subtitle">管理四大收入渠道：基础收入、公众号、知乎平台、其他收入</p>
+          <p className="page-subtitle">管理收入渠道；基础收入为内置分组，其余渠道可自定义</p>
         </div>
       </header>
 
@@ -217,6 +239,13 @@ export function IncomeSourceManagementPage({
                 value={draft.color}
               />
             </label>
+          </div>
+          <div className="management-emoji-field">
+            <span>常用图标</span>
+            <EmojiPicker
+              value={draft.icon}
+              onChange={(icon) => setDraft((current) => ({ ...current, icon }))}
+            />
           </div>
           <div className="management-form-actions">
             <button className="secondary-button" onClick={closeForm} type="button">
@@ -386,6 +415,15 @@ export function IncomeSourceManagementPage({
               {selectedSource.isActive ? '停用' : '启用'}
             </button>
           </div>
+          <button
+            className="management-category-delete"
+            disabled={busy}
+            onClick={() => void handleDelete(selectedSource)}
+            type="button"
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            删除渠道
+          </button>
         </section>
       )}
 

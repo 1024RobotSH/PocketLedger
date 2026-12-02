@@ -231,6 +231,42 @@ export class ManagementService {
     return source
   }
 
+  async deleteIncomeSource(
+    id: string,
+  ): Promise<{ transactionCount: number; categoryCount: number }> {
+    const result = await this.db.transaction(
+      'rw',
+      this.db.incomeSources,
+      this.db.categories,
+      this.db.transactions,
+      async () => {
+        const source = await this.db.incomeSources.get(id)
+        if (!source) throw new ManagementValidationError('收入渠道不存在')
+        const [transactions, categories] = await Promise.all([
+          this.db.transactions.where('incomeSourceId').equals(id).toArray(),
+          this.db.categories.where('sourceId').equals(id).toArray(),
+        ])
+        if (transactions.length > 0) {
+          await this.db.transactions.bulkDelete(
+            transactions.map((transaction) => transaction.id),
+          )
+        }
+        if (categories.length > 0) {
+          await this.db.categories.bulkDelete(
+            categories.map((category) => category.id),
+          )
+        }
+        await this.db.incomeSources.delete(id)
+        return {
+          transactionCount: transactions.length,
+          categoryCount: categories.length,
+        }
+      },
+    )
+    invalidateInsightCache()
+    return result
+  }
+
   async setCategoryActive(id: string, isActive: boolean): Promise<void> {
     const category = await this.db.categories.get(id)
     if (!category) throw new ManagementValidationError('分类不存在')

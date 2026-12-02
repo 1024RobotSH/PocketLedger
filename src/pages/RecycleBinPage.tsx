@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { BillListItem } from '../services/billService'
+import { INCOME_GROUP_META } from '../services/statisticsService'
 import {
   listDeletedBills,
   permanentlyDeleteBill,
@@ -153,11 +154,13 @@ function RecycleBinPage({ showEmoji, onToast }: RecycleBinPageProps) {
                 <div className="bill-list-description">
                   <div className="bill-list-title">
                     <strong>{item.category.name}</strong>
-                    {item.incomeSource && (
-                      <span className="bill-list-source">
-                        {item.incomeSource.name}
-                      </span>
-                    )}
+                    {transaction.type === 'income' &&
+                      (item.incomeSource || item.category.incomeGroup) && (
+                        <span className="bill-list-source">
+                          {item.incomeSource?.name ??
+                            INCOME_GROUP_META[item.category.incomeGroup ?? 'other'].name}
+                        </span>
+                      )}
                   </div>
                   <span className="bill-list-note">
                     {transaction.note || '—'} · {transaction.transactionDate}
