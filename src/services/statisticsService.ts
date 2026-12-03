@@ -150,6 +150,14 @@ export interface SideIncomeStatistics {
   periodAmount: number
   yearToDate: number
   allTime: number
+  /** 所选周期的全部收入（含基础收入、其他收入与副业收入） */
+  periodTotalIncome: number
+  /** 所选周期全部收入较上期的变化率 */
+  periodTotalChangeRate: number | undefined
+  /** 本年度全部收入累计 */
+  yearToDateTotalIncome: number
+  /** 历史全部收入累计 */
+  allTimeTotalIncome: number
   shareOfTotalIncome: number | undefined
   monthChangeRate: number | undefined
   periodChangeRate: number | undefined
@@ -586,6 +594,17 @@ export async function getSideIncomeStatistics(
   )
   const allSideIncome = data.transactions.filter(isSideIncome)
   const allTime = sum(allSideIncome)
+  const allIncomeTransactions = data.transactions.filter(
+    (transaction) => transaction.type === 'income',
+  )
+  const yearToDateTotalIncome = sum(
+    allIncomeTransactions.filter(
+      (transaction) =>
+        transaction.transactionDate >= `${today.slice(0, 4)}-01-01` &&
+        transaction.transactionDate <= today,
+    ),
+  )
+  const allTimeTotalIncome = sum(allIncomeTransactions)
   const periodIncome = withinPeriod(data.transactions, period.startDate, period.endDate)
   const periodSideIncome = periodIncome.filter(isSideIncome)
   const previousPeriodIncome = withinPeriod(
@@ -608,13 +627,9 @@ export async function getSideIncomeStatistics(
     )
     const sources: Record<string, number> = {}
     for (const transaction of monthTransactions) {
-      const group = data.categoriesById.get(transaction.categoryId)?.incomeGroup
-      // 基础收入不属于副业收入
-      if (group === 'basic') continue
-      // 没有渠道 ID 的分类（如「其他收入」分组）按收入分组归集，
-      // 保证趋势图与按分组统计的卡片口径一致
-      const key = transaction.incomeSourceId ?? group
-      if (!key) continue
+      // 副业收入只统计公众号与知乎平台两个渠道
+      if (!isSideIncomeSource(transaction.incomeSourceId)) continue
+      const key = transaction.incomeSourceId as string
       sources[key] = addSafe(sources[key] ?? 0, transaction.amount)
     }
     return {
@@ -685,6 +700,13 @@ export async function getSideIncomeStatistics(
     periodAmount: sum(periodSideIncome),
     yearToDate,
     allTime,
+    periodTotalIncome: sum(periodIncomeTransactions),
+    periodTotalChangeRate: changeRate(
+      sum(periodIncomeTransactions),
+      sum(previousPeriodIncome),
+    ),
+    yearToDateTotalIncome,
+    allTimeTotalIncome,
     shareOfTotalIncome: ratio(sum(currentMonthIncome), sum(
       data.transactions.filter(
         (transaction) =>
@@ -806,8 +828,21 @@ export async function setIncomeTarget(
   })
 }
 
+/** 副业收入固定只包含公众号与知乎平台两个渠道。 */
+export const SIDE_INCOME_SOURCE_IDS: ReadonlySet<string> = new Set([
+  'wechat',
+  'zhihu',
+])
+
+export function isSideIncomeSource(sourceId: string | null | undefined): boolean {
+  return sourceId != null && SIDE_INCOME_SOURCE_IDS.has(sourceId)
+}
+
 function isSideIncome(transaction: Transaction): boolean {
-  return transaction.type === 'income' && transaction.incomeSourceId != null
+  return (
+    transaction.type === 'income' &&
+    isSideIncomeSource(transaction.incomeSourceId)
+  )
 }
 
 async function loadData(repositories: StatisticsRepositories): Promise<{
@@ -1206,7 +1241,7 @@ function hasIncomeInMonth(
     (transaction) =>
       transaction.type === 'income' &&
       transaction.transactionDate.startsWith(`${month}-`) &&
-      (type === 'total' || transaction.incomeSourceId != null),
+      (type === 'total' || isSideIncomeSource(transaction.incomeSourceId)),
   )
 }
 
@@ -1221,7 +1256,7 @@ function makeTargetProgress(
       (transaction) =>
         transaction.transactionDate.startsWith(`${month}-`) &&
         transaction.type === 'income' &&
-        (type === 'total' || transaction.incomeSourceId != null),
+        (type === 'total' || isSideIncomeSource(transaction.incomeSourceId)),
     ),
   )
   return {

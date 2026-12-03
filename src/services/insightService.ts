@@ -8,6 +8,7 @@ import { IncomeSourceRepository } from '../repositories/incomeSourceRepository'
 import { SettingsRepository } from '../repositories/settingsRepository'
 import { TransactionRepository } from '../repositories/transactionRepository'
 import { getInsightCacheRevision } from '../utils/insightCache'
+import { isSideIncomeSource } from './statisticsService'
 import { getCurrentLocalDate } from './transactionService'
 
 export interface InsightThresholds {
@@ -295,10 +296,14 @@ export async function getConsumptionInsights(
   }
 
   const currentSideIncome = groupBySource(
-    currentIncome.filter((transaction) => transaction.incomeSourceId != null),
+    currentIncome.filter((transaction) =>
+      isSideIncomeSource(transaction.incomeSourceId),
+    ),
   )
   const previousSideIncome = groupBySource(
-    previousIncome.filter((transaction) => transaction.incomeSourceId != null),
+    previousIncome.filter((transaction) =>
+      isSideIncomeSource(transaction.incomeSourceId),
+    ),
   )
   const currentSideSources = sourceEntries(currentSideIncome)
   const previousSideSources = sourceEntries(previousSideIncome)

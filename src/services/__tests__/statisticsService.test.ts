@@ -381,7 +381,7 @@ describe('statisticsService', () => {
     })
   })
 
-  it('counts only channel-linked income as side income and exposes channel/category breakdowns', async () => {
+  it('counts only wechat and zhihu income as side income while totals include every income category', async () => {
     await addTransaction({
       id: 'salary',
       type: 'income',
@@ -396,6 +396,13 @@ describe('statisticsService', () => {
       categoryId: 'wechat-traffic',
       incomeSourceId: 'wechat',
       transactionDate: '2026-01-03',
+    })
+    await addTransaction({
+      id: 'refund',
+      type: 'income',
+      amount: 500,
+      categoryId: 'income-refund',
+      transactionDate: '2026-01-04',
     })
     await addTransaction({
       id: 'zhihu',
@@ -419,7 +426,10 @@ describe('statisticsService', () => {
       yearToDate: 12000,
       allTime: 20000,
       periodAmount: 12000,
-      shareOfTotalIncome: (12000 / 112000) * 100,
+      periodTotalIncome: 112500,
+      yearToDateTotalIncome: 112500,
+      allTimeTotalIncome: 120500,
+      shareOfTotalIncome: (12000 / 112500) * 100,
       monthChangeRate: 50,
       periodChangeRate: 50,
     })
@@ -430,6 +440,7 @@ describe('statisticsService', () => {
       categories: [{ id: 'wechat-traffic', amount: 12000, share: 100 }],
     })
     expect(side.incomeCategories).toMatchObject([
+      { id: 'income-refund', amount: 500, count: 1 },
       { id: 'wechat-traffic', amount: 12000, count: 1 },
       { id: 'income-salary', amount: 100000, count: 1 },
     ])
@@ -443,7 +454,7 @@ describe('statisticsService', () => {
     expect(salaryStatistics).toMatchObject({
       total: 100000,
       count: 1,
-      share: (100000 / 112000) * 100,
+      share: (100000 / 112500) * 100,
       category: { type: 'income', sourceId: null },
     })
     const channelCategory = await getCategoryStatistics(

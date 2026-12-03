@@ -773,11 +773,11 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
               {periodLabel(controls.range)}总收入
             </span>
             <strong className="side-income-total income-text">
-              {formatSignedMoney(statistics.periodAmount)}
+              {formatSignedMoney(statistics.periodTotalIncome)}
             </strong>
             <div className="side-income-summary-grid">
-              <SummaryMetric label="本年度累计" amount={statistics.yearToDate} type="income" />
-              <SummaryMetric label="历史累计" amount={statistics.allTime} type="income" />
+              <SummaryMetric label="本年度累计" amount={statistics.yearToDateTotalIncome} type="income" />
+              <SummaryMetric label="历史累计" amount={statistics.allTimeTotalIncome} type="income" />
               <ComparisonMetric
                 label="副业占本月收入"
                 value={formatPercent(statistics.shareOfTotalIncome)}
@@ -785,8 +785,8 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
               />
               <ComparisonMetric
                 label="较上期"
-                value={formatChange(statistics.periodChangeRate)}
-                tone={comparisonTone('income', statistics.periodChangeRate)}
+                value={formatChange(statistics.periodTotalChangeRate)}
+                tone={comparisonTone('income', statistics.periodTotalChangeRate)}
               />
             </div>
           </section>
@@ -827,12 +827,17 @@ export function SideIncomePage({ showEmoji }: InsightsPageProps) {
                       }
                     />
                     <div className="chart-legend">
-                      {statistics.sources.map(({ source }) => (
-                        <span key={source.id}>
-                          <i className={`legend-dot ${sourceColorClass(source.id)}`} />
-                          {source.name}
-                        </span>
-                      ))}
+                      {statistics.sources
+                        .filter(
+                          ({ source }) =>
+                            source.id === 'wechat' || source.id === 'zhihu',
+                        )
+                        .map(({ source }) => (
+                          <span key={source.id}>
+                            <i className={`legend-dot ${sourceColorClass(source.id)}`} />
+                            {source.name}
+                          </span>
+                        ))}
                     </div>
                   </section>
                 </>
@@ -944,8 +949,8 @@ export function ChannelPerformancePage({ showEmoji }: InsightsPageProps) {
     0,
   )
   const channelsShare =
-    statistics && statistics.periodAmount > 0
-      ? (channelsTotal / statistics.periodAmount) * 100
+    statistics && statistics.periodTotalIncome > 0
+      ? (channelsTotal / statistics.periodTotalIncome) * 100
       : undefined
   const previousTotal = (previousStatistics?.sources ?? [])
     .filter(({ source }) => source.id === 'wechat' || source.id === 'zhihu')
@@ -1039,7 +1044,7 @@ export function ChannelPerformancePage({ showEmoji }: InsightsPageProps) {
     channelInsights.push([
       { text: `${periodLabel(controls.range)}渠道收入 ` },
       { text: `+${formatMoney(channelsTotal)}`, tone: 'income', bold: true },
-      { text: '，占副业收入 ' },
+      { text: '，占全部收入 ' },
       { text: formatPercent(channelsShare), tone: 'income', bold: true },
       { text: '。' },
     ])
@@ -1155,7 +1160,7 @@ export function ChannelPerformancePage({ showEmoji }: InsightsPageProps) {
             </div>
             <div className="channel-metrics">
               <MetricValue
-                label="占副业收入"
+                label="占全部收入"
                 value={formatPercent(channelsShare)}
               />
               <MetricValue
@@ -2749,7 +2754,7 @@ export function IncomeTargetPanel({
         <div>
           <h3>{title}</h3>
           <p className="supporting-text">
-            {type === 'side' ? '公众号、知乎平台及其他已指定渠道的收入' : '全部收入，包含基础收入与副业收入'}
+            {type === 'side' ? '公众号与知乎平台的收入' : '全部收入，包含基础收入、其他收入与副业收入'}
           </p>
         </div>
         <button
@@ -3509,21 +3514,13 @@ function DailyExpenseBarChart({
   )
 }
 
+// 副业收入固定只包含公众号与知乎平台两个渠道
 const SIDE_INCOME_CHANNELS = [
   { group: 'wechat' as const, name: '公众号', color: '#16A34A' },
   { group: 'zhihu' as const, name: '知乎平台', color: '#2563EB' },
-  { group: 'other' as const, name: '其他收入', color: '#7C3AED' },
 ] as const
 
-type SideIncomeGroup = 'wechat' | 'zhihu' | 'other'
-
-// sourceId → incomeGroup mapping (loose-match for legacy IDs)
-function mapSourceToSideGroup(id: string): SideIncomeGroup {
-  const lower = id.toLowerCase()
-  if (lower.includes('zhihu')) return 'zhihu'
-  if (lower.includes('wechat') || lower.includes('gongzhong')) return 'wechat'
-  return 'other'
-}
+type SideIncomeGroup = 'wechat' | 'zhihu'
 
 export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
   const navigate = useNavigate()
@@ -3561,9 +3558,9 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
     }
   }, [controls.range, startDate, endDate, refresh])
 
-  // ===== 所选周期 incomeGroups → 提取副业三渠道 =====
+  // ===== 所选周期 incomeGroups → 提取副业两渠道 =====
   const periodIncomeGroups = statistics?.incomeGroups ?? []
-  // 副业三渠道 = wechat + zhihu + other
+  // 副业收入 = 公众号 + 知乎平台
   const totalSideIncome = periodIncomeGroups
     .filter((g) => SIDE_INCOME_CHANNELS.some((c) => c.group === g.id))
     .reduce((s, g) => s + g.amount, 0)
@@ -3573,12 +3570,12 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
     return { ...ch, amount: g?.amount ?? 0 }
   })
 
-  // ===== 所选周期 monthlyTrend → 按 incomeGroup 聚合 =====
+  // ===== 所选周期 monthlyTrend → 按渠道聚合 =====
   const rawMonthlyTrend = statistics?.monthlyTrend ?? []
   const trendByGroup = rawMonthlyTrend.map((m) => {
-    const byGroup: Record<SideIncomeGroup, number> = { wechat: 0, zhihu: 0, other: 0 }
+    const byGroup: Record<SideIncomeGroup, number> = { wechat: 0, zhihu: 0 }
     for (const [sid, amt] of Object.entries(m.sources)) {
-      byGroup[mapSourceToSideGroup(sid)] += amt
+      if (sid === 'wechat' || sid === 'zhihu') byGroup[sid] += amt
     }
     return { month: m.month, ...byGroup }
   })
@@ -3605,7 +3602,7 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
         <div className="card insights-loading" aria-live="polite">正在整理副业收入…</div>
       ) : (
         <>
-          {/* 所选周期副业收入：公众号 + 知乎 + 其他 三项之和 */}
+          {/* 所选周期副业收入：公众号 + 知乎平台 两项之和 */}
           <section className="card side-total-card income-summary-card">
             <span className="supporting-text">{periodLabel(controls.range)}副业收入</span>
             <strong className="side-total-amount">{formatMoney(totalSideIncome)}</strong>
@@ -3623,10 +3620,10 @@ export function SideIncomeAnalysisPage({ showEmoji }: InsightsPageProps) {
             )}
           </section>
 
-          {/* 三渠道收入趋势（所选周期） */}
+          {/* 双渠道收入趋势（所选周期） */}
           <section className="card side-trend-card">
             <div className="side-trend-header">
-              <h3 className="income-chart-title">三渠道收入趋势</h3>
+              <h3 className="income-chart-title">双渠道收入趋势</h3>
               <span className="side-trend-range">{trendByGroup.length} 个月</span>
             </div>
             <SideTrendLineChart3
@@ -3702,8 +3699,8 @@ function SideTrendLineChart3({
   data,
   channels,
 }: {
-  data: Array<{ month: string; wechat: number; zhihu: number; other: number }>
-  channels: ReadonlyArray<{ group: 'wechat' | 'zhihu' | 'other'; name: string; color: string }>
+  data: Array<{ month: string; wechat: number; zhihu: number }>
+  channels: ReadonlyArray<{ group: 'wechat' | 'zhihu'; name: string; color: string }>
 }) {
   const width = 480
   const height = 180
