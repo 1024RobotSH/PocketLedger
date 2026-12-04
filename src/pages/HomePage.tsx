@@ -28,6 +28,7 @@ function HomePage({
 }: HomePageProps) {
   const [dashboard, setDashboard] = useState<HomeDashboardData>()
   const [totalProgress, setTotalProgress] = useState<IncomeTargetProgress>()
+  const [sideProgress, setSideProgress] = useState<IncomeTargetProgress>()
   const [loadError, setLoadError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [recordPanelOpen, setRecordPanelOpen] = useState(false)
@@ -44,11 +45,13 @@ function HomePage({
     Promise.all([
       getHomeDashboard(month),
       getIncomeTargetProgress(month, 'total'),
+      getIncomeTargetProgress(month, 'side'),
     ])
-      .then(([data, progress]) => {
+      .then(([data, total, side]) => {
         if (active) {
           setDashboard(data)
-          setTotalProgress(progress)
+          setTotalProgress(total)
+          setSideProgress(side)
           setLoadError('')
         }
       })
@@ -87,6 +90,7 @@ function HomePage({
         totalTarget={dashboard?.totalIncomeTargetAmount}
         totalTargetActual={totalProgress?.actualAmount}
         sideTarget={dashboard?.sideIncomeTargetAmount}
+        sideTargetActual={sideProgress?.actualAmount}
       />
 
       <button
@@ -212,6 +216,7 @@ function SummaryCard({
   totalTarget,
   totalTargetActual,
   sideTarget,
+  sideTargetActual,
 }: {
   income: number
   expense: number
@@ -219,12 +224,18 @@ function SummaryCard({
   totalTarget?: number
   totalTargetActual?: number
   sideTarget?: number
+  sideTargetActual?: number
 }) {
   const rateInfo = calculateSavingsRate(income, balance)
   // 总收入目标完成进度：退款计入收入，但不计入完成额
   const targetBase = totalTargetActual ?? income
   const totalPct =
     totalTarget && totalTarget > 0 ? (targetBase / totalTarget) * 100 : undefined
+  // 副业目标完成进度：仅统计公众号与知乎平台收入
+  const sidePct =
+    sideTarget && sideTarget > 0 && sideTargetActual !== undefined
+      ? (sideTargetActual / sideTarget) * 100
+      : undefined
   return (
     <section className="summary-card" aria-label="本月收支总览">
       <div className="summary-header">
@@ -286,6 +297,13 @@ function SummaryCard({
               <span className="summary-goal-unset">未设置</span>
             )}
           </p>
+          {sidePct !== undefined && (
+            <p
+              className={`summary-goal-progress${sidePct >= 100 ? ' is-done' : ''}`}
+            >
+              完成 {sidePct.toFixed(2)}%
+            </p>
+          )}
         </div>
       </div>
     </section>

@@ -514,7 +514,7 @@
   color: var(--ink);
   font-size: var(--font-caption);
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .insights-summary .comparison-metric-empty strong {
@@ -1670,11 +1670,13 @@
 .income-donut-legend-item .legend-text {
   flex: 1 1 auto;
   color: var(--ink-secondary);
+  white-space: nowrap;
 }
 
 .income-donut-legend-item .legend-share {
   font-weight: 600;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 /* Source list */
