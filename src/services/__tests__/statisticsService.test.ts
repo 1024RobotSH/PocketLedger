@@ -491,6 +491,13 @@ describe('statisticsService', () => {
       categoryId: 'income-salary',
       transactionDate: '2026-01-04',
     })
+    await addTransaction({
+      id: 'refund-income',
+      type: 'income',
+      amount: 3000,
+      categoryId: 'income-refund',
+      transactionDate: '2026-01-05',
+    })
     await setIncomeTarget('2025-12', 'side', 10000, targets)
 
     const progress = await getIncomeTargetProgress('2026-01', 'side', repositories)
@@ -505,6 +512,17 @@ describe('statisticsService', () => {
     expect(
       await targets.getForMonth('2026-01', 'side'),
     ).toMatchObject({ month: '2025-12', amount: 10000 })
+
+    // 退款计入收入，但不计入「全部收入」月目标完成进度
+    const refundStatistics = await getCategoryStatistics(
+      'income-refund',
+      'month',
+      undefined,
+      repositories,
+      new Date(2026, 0, 15, 12),
+    )
+    expect(refundStatistics).toBeDefined()
+    expect(refundStatistics?.total).toBe(3000)
 
     const totalProgress = await getIncomeTargetProgress(
       '2026-01',

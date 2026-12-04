@@ -756,11 +756,13 @@ export async function getIncomeTargetProgress(
   repositories: StatisticsRepositories = DEFAULT_STATISTICS_REPOSITORIES,
 ): Promise<IncomeTargetProgress> {
   validateMonth(month)
-  const [transactions, target] = await Promise.all([
+  const [transactions, target, incomeCategories] = await Promise.all([
     repositories.transactions.listActive(),
     repositories.incomeTargets.getForMonth(month, type),
+    repositories.categories.listByType('income', false),
   ])
-  return makeTargetProgress(month, type, transactions, target)
+  const refundCategoryIds = getRefundCategoryIds(incomeCategories)
+  return makeTargetProgress(month, type, transactions, target, refundCategoryIds)
 }
 
 export async function getIncomeTargetHistory(
@@ -776,17 +778,19 @@ export async function getIncomeTargetHistory(
   const candidates = Array.from({ length: monthsBack }, (_, index) =>
     addMonths(currentMonth, -index),
   )
-  const [transactions, targets] = await Promise.all([
+  const [transactions, targets, incomeCategories] = await Promise.all([
     repositories.transactions.listActive(),
     repositories.incomeTargets.list(type),
+    repositories.categories.listByType('income', false),
   ])
+  const refundCategoryIds = getRefundCategoryIds(incomeCategories)
   const explicitMonths = new Set(targets.map((target) => target.month))
   const entries = candidates.map((month) => {
     const target = targets
       .filter((entry) => entry.month <= month)
       .sort((left, right) => right.month.localeCompare(left.month))[0]
     return {
-      ...makeTargetProgress(month, type, transactions, target),
+      ...makeTargetProgress(month, type, transactions, target, refundCategoryIds),
       explicitlySet: explicitMonths.has(month),
     }
   })
@@ -794,7 +798,7 @@ export async function getIncomeTargetHistory(
     (entry, index) =>
       index === 0 ||
       entry.explicitlySet ||
-      hasIncomeInMonth(transactions, entry.month, type),
+      hasIncomeInMonth(transactions, entry.month, type, refundCategoryIds),
   )
 }
 
@@ -834,8 +838,39 @@ export const SIDE_INCOME_SOURCE_IDS: ReadonlySet<string> = new Set([
   'zhihu',
 ])
 
+/** 默认「退款」收入分类的固定 id。 */
+export const REFUND_CATEGORY_ID = 'income-refund'
+
 export function isSideIncomeSource(sourceId: string | null | undefined): boolean {
   return sourceId != null && SIDE_INCOME_SOURCE_IDS.has(sourceId)
+}
+
+/**
+ * 识别应从「月总收入目标完成进度」中排除的退款分类。
+ * 以固定 id 为准，名称为「退款」的分类也一并纳入，兼容自定义场景。
+ */
+function getRefundCategoryIds(categories: Category[]): Set<string> {
+  return new Set(
+    categories
+      .filter(
+        (category) =>
+          category.type === 'income' &&
+          (category.id === REFUND_CATEGORY_ID || category.name === '退款'),
+      )
+      .map((category) => category.id),
+  )
+}
+
+/** 判断一笔收入是否计入指定类型的月目标完成进度。 */
+function countsTowardIncomeTarget(
+  transaction: Transaction,
+  type: IncomeTargetType,
+  refundCategoryIds: Set<string>,
+): boolean {
+  if (transaction.type !== 'income') return false
+  if (type === 'side') return isSideIncomeSource(transaction.incomeSourceId)
+  // 全部收入目标：退款算收入，但不计入完成进度
+  return !refundCategoryIds.has(transaction.categoryId)
 }
 
 function isSideIncome(transaction: Transaction): boolean {
@@ -1236,12 +1271,12 @@ function hasIncomeInMonth(
   transactions: Transaction[],
   month: string,
   type: IncomeTargetType,
+  refundCategoryIds: Set<string>,
 ): boolean {
   return transactions.some(
     (transaction) =>
-      transaction.type === 'income' &&
       transaction.transactionDate.startsWith(`${month}-`) &&
-      (type === 'total' || isSideIncomeSource(transaction.incomeSourceId)),
+      countsTowardIncomeTarget(transaction, type, refundCategoryIds),
   )
 }
 
@@ -1250,13 +1285,13 @@ function makeTargetProgress(
   type: IncomeTargetType,
   transactions: Transaction[],
   target: IncomeTarget | undefined,
+  refundCategoryIds: Set<string>,
 ): IncomeTargetProgress {
   const actualAmount = sum(
     transactions.filter(
       (transaction) =>
         transaction.transactionDate.startsWith(`${month}-`) &&
-        transaction.type === 'income' &&
-        (type === 'total' || isSideIncomeSource(transaction.incomeSourceId)),
+        countsTowardIncomeTarget(transaction, type, refundCategoryIds),
     ),
   )
   return {

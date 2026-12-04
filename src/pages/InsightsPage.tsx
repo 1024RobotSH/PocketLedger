@@ -2754,7 +2754,7 @@ export function IncomeTargetPanel({
         <div>
           <h3>{title}</h3>
           <p className="supporting-text">
-            {type === 'side' ? '公众号与知乎平台的收入' : '全部收入，包含基础收入、其他收入与副业收入'}
+            {type === 'side' ? '公众号与知乎平台的收入' : '全部收入（退款计入收入，但不计入完成进度）'}
           </p>
         </div>
         <button

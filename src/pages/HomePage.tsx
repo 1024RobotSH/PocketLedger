@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Plus, Sprout } from 'lucide-react'
 import type { HomeDashboardData } from '../services/transactionService'
-import { INCOME_GROUP_META } from '../services/statisticsService'
+import {
+  INCOME_GROUP_META,
+  getIncomeTargetProgress,
+  type IncomeTargetProgress,
+} from '../services/statisticsService'
 import {
   getCurrentLocalMonth,
   getHomeDashboard,
@@ -23,6 +27,7 @@ function HomePage({
   onOpenBill,
 }: HomePageProps) {
   const [dashboard, setDashboard] = useState<HomeDashboardData>()
+  const [totalProgress, setTotalProgress] = useState<IncomeTargetProgress>()
   const [loadError, setLoadError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [recordPanelOpen, setRecordPanelOpen] = useState(false)
@@ -36,10 +41,14 @@ function HomePage({
 
   useEffect(() => {
     let active = true
-    getHomeDashboard(month)
-      .then((data) => {
+    Promise.all([
+      getHomeDashboard(month),
+      getIncomeTargetProgress(month, 'total'),
+    ])
+      .then(([data, progress]) => {
         if (active) {
           setDashboard(data)
+          setTotalProgress(progress)
           setLoadError('')
         }
       })
@@ -76,6 +85,7 @@ function HomePage({
         expense={dashboard?.expenseAmount ?? 0}
         income={dashboard?.incomeAmount ?? 0}
         totalTarget={dashboard?.totalIncomeTargetAmount}
+        totalTargetActual={totalProgress?.actualAmount}
         sideTarget={dashboard?.sideIncomeTargetAmount}
       />
 
@@ -200,19 +210,21 @@ function SummaryCard({
   expense,
   balance,
   totalTarget,
+  totalTargetActual,
   sideTarget,
 }: {
   income: number
   expense: number
   balance: number
   totalTarget?: number
+  totalTargetActual?: number
   sideTarget?: number
 }) {
   const rateInfo = calculateSavingsRate(income, balance)
+  // 总收入目标完成进度：退款计入收入，但不计入完成额
+  const targetBase = totalTargetActual ?? income
   const totalPct =
-    totalTarget && totalTarget > 0
-      ? (income / totalTarget) * 100
-      : undefined
+    totalTarget && totalTarget > 0 ? (targetBase / totalTarget) * 100 : undefined
   return (
     <section className="summary-card" aria-label="本月收支总览">
       <div className="summary-header">
